@@ -1,0 +1,68 @@
+"""Produit la prochaine vidéo de la rotation et l'ajoute au dépôt.
+
+Usage : python3 code/daily.py            -> rend 1 vidéo, met à jour state.json, affiche un JSON
+Le JSON affiché contient : file (chemin dans le dépôt), url (lien raw), caption, game, result.
+La programmation dans Buffer est faite ensuite par Claude (connecteur Buffer).
+"""
+import json, os, random, subprocess, sys
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, os.path.join(ROOT, "code"))
+STATE = os.path.join(ROOT, "state.json")
+RAW = "https://raw.githubusercontent.com/gtcvitryconso-source/ball-videos/main/"
+
+# rotation : alterne les trois jeux, et les deux fins de grow
+ROTATION = [("grow", "trapped"), ("cups", None), ("strings", None),
+            ("grow", "escaped"), ("cups", None), ("grow", "trapped"),
+            ("cups", None), ("grow", "escaped"), ("strings", None)]
+
+TAGS = {"grow": "#satisfying #physics #simulation #oddlysatisfying #bouncingball #fyp",
+        "cups": "#cupgame #findtheball #satisfying #brainteaser #eyetest #fyp",
+        "strings": "#satisfying #physics #simulation #marblerace #oddlysatisfying #fyp"}
+CAPTIONS = {
+    "grow": ["It grows with every bounce… will it make it out in time? 🫧",
+             "Every bounce makes it bigger. Escape or stuck forever? 👀",
+             "Guess before it ends: escaped or too big? 🤔",
+             "Bigger every bounce. Can it squeeze through? 🎯",
+             "So close… will it escape before it's too big? 😬",
+             "Place your bet now: in or out? 🫣"],
+    "cups": ["Which cup is the gold ball under? Comment before the reveal 👇",
+             "Only sharp eyes get this one 👀 Drop your guess 👇",
+             "It speeds up every swap. Still with it? Comment the cup 👇",
+             "Should be easy, right? 😏 Which one?",
+             "Lock in your answer before the countdown ends ⏳"],
+    "strings": ["Who ends with more strings? Pick a color 👇",
+                "Every bounce adds a string. Touch a rival's string to steal it 🧵",
+                "Steal or be stolen. Who wins this one? 👀"],
+}
+
+
+def main():
+    st = json.load(open(STATE)) if os.path.exists(STATE) else {"i": 0, "seed": 100, "last_cups_answer": None}
+    game, want = ROTATION[st["i"] % len(ROTATION)]
+    import studio3d as S
+    os.makedirs(os.path.join(ROOT, "v"), exist_ok=True)
+    for attempt in range(6):
+        seed = st["seed"]; st["seed"] += 1
+        name = f"v/{game}_{seed:04d}.mp4"
+        out = os.path.join(ROOT, name)
+        info = S.generate(game, seed, out, want) if game == "grow" else S.generate(game, seed, out)
+        # cups : éviter deux fois de suite la même réponse
+        if game == "cups" and info.get("answer") == st.get("last_cups_answer") and attempt < 5:
+            os.remove(out); os.remove(os.path.splitext(out)[0] + ".json")
+            continue
+        break
+    if game == "cups":
+        st["last_cups_answer"] = info.get("answer")
+    st["i"] += 1
+    rng = random.Random(seed)
+    cap = rng.choice(CAPTIONS[game]) + "\n\n" + TAGS[game]
+    item = dict(file=name, url=RAW + name, caption=cap, game=game,
+                result=info.get("result") or info.get("answer"), duration=info.get("duration"))
+    st.setdefault("pending", []).append(item)   # à programmer dans Buffer, puis à retirer
+    json.dump(st, open(STATE, "w"), indent=2)
+    print(json.dumps(item))
+
+
+if __name__ == "__main__":
+    main()
