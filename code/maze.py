@@ -19,7 +19,7 @@ import wave
 from PIL import ImageFont
 
 # helpers autonomes (pas besoin d'OpenGL pour ce jeu)
-W, H, FPS, SR = 1080, 1920, 30, 44100
+W, H, FPS, SR = 1080, 1920, 60, 44100
 _HERE = os.path.dirname(os.path.abspath(__file__))
 def _font(sys_path, name):
     return sys_path if os.path.exists(sys_path) else os.path.join(_HERE, "fonts", name)
@@ -78,7 +78,7 @@ class Audio:
             w.setnchannels(1); w.setsampwidth(2); w.setframerate(SR)
             w.writeframes((out * 32767).astype(np.int16).tobytes())
 
-FS = 4                      # taille d'une case de la grille fine (px)
+FS = 2                      # taille d'une case de la grille fine (px)
 GW, GH = W // FS, H // FS
 WALL = 14                   # épaisseur des murs (px)
 LETTERS = "ABC"
@@ -204,42 +204,36 @@ def draw_geometry(L, act, pas, start, exits, ss=2):
 
 
 def flood(L, floor, start, exits, rng):
-    """Temps (en « unités de distance ») d'arrivée de l'eau sur chaque case fine."""
+    """Remplissage hydrostatique : l'eau occupe toujours la case libre la plus basse
+    qu'elle peut atteindre. Elle tombe donc dans les descentes, remplit les culs-de-sac,
+    et quand le chemin remonte, tout le bassin connecté monte au même niveau (pression)
+    jusqu'à déborder — parfois jusqu'à remonter vers la source.
+    Retourne l'ordre de remplissage (en cases) de chaque case fine."""
     fine = floor[:GH * FS, :GW * FS].reshape(GH, FS, GW, FS).mean((1, 3)) > 0.55
     INF = 1e9
     T = np.full((GH, GW), INF, "f8")
     ex = L.cx(start[0])
     sy = L.tank[3] // FS + 1
-    hq = []
+    hq = []; seq = 0; push = set()
     for gx in range(int(ex // FS) + 1, int((ex + L.C) // FS)):
         if fine[sy, gx]:
-            T[sy, gx] = 0; hq.append((0.0, sy, gx))
+            hq.append((-sy, seq, sy, gx)); seq += 1; push.add((sy, gx))
     heapq.heapify(hq)
-    # coûts : la gravité tire vers le bas
-    moves = [(1, 0, 1.0), (0, 1, 1.7), (0, -1, 1.7), (-1, 0, 4.5),
-             (1, 1, 1.75), (1, -1, 1.75), (-1, 1, 5.0), (-1, -1, 5.0)]
-    ymin = L.y0 // FS - 2
+    n = 0
     while hq:
-        d, y, x = heapq.heappop(hq)
-        if d > T[y, x]:
-            continue
-        for dy, dx, c in moves:
+        _, _, y, x = heapq.heappop(hq)
+        T[y, x] = n; n += 1
+        for dy, dx in ((1, 0), (0, 1), (0, -1), (-1, 0)):
             ny, nx = y + dy, x + dx
-            if 0 <= ny < GH and 0 <= nx < GW and fine[ny, nx] and ny >= sy:
-                nd = d + c
-                if nd < T[ny, nx]:
-                    T[ny, nx] = nd; heapq.heappush(hq, (nd, ny, nx))
-    # arrivée à chaque sortie (bas du tube)
+            if 0 <= ny < GH and 0 <= nx < GW and ny >= sy and fine[ny, nx] and (ny, nx) not in push:
+                push.add((ny, nx)); heapq.heappush(hq, (-ny, seq, ny, nx)); seq += 1
     yb = int((L.yb + L.stub) // FS) - 2
     arr = []
     for i in exits:
         xs = range(int(L.cx(i) // FS), int((L.cx(i) + L.C) // FS) + 1)
         arr.append(min(T[yb, x] for x in xs))
-    # front irrégulier
-    nz = ndimage.gaussian_filter(rng.standard_normal((GH, GW)), 2.0)
-    nz = nz / (nz.std() + 1e-9) * 1.6
-    T = np.where(T < INF, T + nz, INF)
-    return T, arr
+    maze_cells = fine[L.y0 // FS:L.yb // FS].sum()
+    return T, arr, maze_cells
 
 
 # ------------------------------------------------------------------ rendu
@@ -274,31 +268,38 @@ def build_static(wall, floor, rng):
 def make_cfg(seed):
     rng = random.Random(seed * 7919 + 17)
     return dict(seed=seed, shape=rng.choice(SHAPES), cols=13, rows=17, C=60,
-                fill_time=rng.uniform(15.0, 18.5))
+                fill_time=rng.uniform(19.0, 23.0))
 
 
 def solve(seed, want=None):
-    """Cherche un labyrinthe où les deux premières sorties arrivent à moins de ~2,5 s d'écart."""
+    """Cherche un labyrinthe où l'eau doit remplir une bonne partie du dédale avant de sortir."""
     cfg = make_cfg(seed)
     L = Layout(cfg["cols"], cfg["rows"], cfg["C"])
-    for k in range(60):
+    best = None
+    for k in range(40):
         rng = random.Random(seed * 1000 + k)
         act, pas, start, exits = make_maze(rng, cfg["cols"], cfg["rows"], cfg["shape"])
         if len(set(exits)) < 3 or min(np.diff(sorted(exits))) < 2:
             continue
         wall, floor, basins = draw_geometry(L, act, pas, start, exits)
-        T, arr = flood(L, floor, start, exits, np.random.default_rng(seed * 1000 + k))
+        T, arr, nmaze = flood(L, floor, start, exits, None)
         order = np.argsort(arr)
         a1, a2 = arr[order[0]], arr[order[1]]
-        if not (a1 < 1e8):
-            continue
-        v = a1 / cfg["fill_time"]
-        gap = (a2 - a1) / v
         if want is not None and LETTERS[order[0]] != want:
             continue
-        if 0.9 <= gap <= 3.0:
-            return cfg, L, act, start, exits, wall, floor, basins, T, arr, int(order[0]), v
-    raise RuntimeError("aucun labyrinthe satisfaisant")
+        frac = a1 / nmaze                       # part du labyrinthe remplie avant la sortie
+        v = a1 / cfg["fill_time"]
+        gap = (a2 - a1) / v
+        if gap < 0.8:
+            continue
+        sc = abs(frac - 0.6)
+        if best is None or sc < best[0]:
+            best = (sc, (cfg, L, act, start, exits, wall, floor, basins, T, arr, int(order[0]), v))
+        if sc < 0.12:
+            break
+    if best is None:
+        raise RuntimeError("aucun labyrinthe satisfaisant")
+    return best[1]
 
 
 def generate(seed, out_path, want=None):
@@ -342,9 +343,10 @@ def generate(seed, out_path, want=None):
         if tf < tw:
             D = max(tf, 0) * v
         else:  # l'eau s'écoule par la sortie : le reste ralentit et s'arrête
-            D = Dw + 4.0 * (1 - math.exp(-(tf - tw) / 0.5))
+            D = Dw + v * 0.25 * (1 - math.exp(-(tf - tw) / 0.25))
         frame = full_bg.copy()
-        a = np.clip((D - Ti) / 3.0, 0, 1)
+        a = np.clip((D - Ti) / (v * 2.0 / FPS) + 0.5, 0, 1)
+        a = ndimage.maximum_filter(a, size=(5, 5))   # les filets d'eau ont une épaisseur
         A = np.array(Image.fromarray(a).resize((GW * FS, GH * FS), Image.BILINEAR))
         A = smooth(0.35, 0.65, A[y_lo:y_hi]) * flo
         # réservoir qui se vide
@@ -360,9 +362,9 @@ def generate(seed, out_path, want=None):
             st = (np.abs(xx - cxs) < hw) & (yy >= L.yb + L.stub - 4) & (yy <= blvl + 2)
             A = np.maximum(A, (m | st).astype("f4"))
         # couleur de l'eau : front plus clair (écume), reflets mouvants
-        age = np.clip((D - Ti) / (v * 0.6), 0, 1)
+        age = ndimage.maximum_filter(np.clip((D - Ti) / (v * 0.35), 0, 1), size=(5, 5))
         age = np.array(Image.fromarray(age).resize((GW * FS, GH * FS), Image.BILINEAR))[y_lo:y_hi]
-        foam = (1 - age) * (A > 0)
+        foam = (1 - age) ** 2 * A
         shim = 0.06 * np.sin(xx * 0.045 + yy * 0.03 - t * 3.1) * np.sin(yy * 0.021 - t * 1.7)
         col = watc * (0.88 + shim[..., None] + 0.12 * edge[..., None]) + 0.35 * foam[..., None]
         reg = bgc * (1 - A[..., None]) + col * A[..., None]
