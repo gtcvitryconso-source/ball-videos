@@ -468,8 +468,12 @@ class Strings:
 
     def step(self, dt):
         c = self.cfg; R, r = self.R, self.r
+        damp = math.exp(-14.0 * dt) if self.done else 1.0   # temps écoulé : les billes s'arrêtent net
         for b in self.balls:
-            b["vy"] -= c["g"] * dt
+            if self.done:
+                b["vx"] *= damp; b["vy"] *= damp
+            else:
+                b["vy"] -= c["g"] * dt
             b["x"] += b["vx"] * dt; b["y"] += b["vy"] * dt
             d = math.hypot(b["x"], b["y"])
             if d + r >= R:
@@ -478,7 +482,7 @@ class Strings:
                 if vn > 0:
                     b["vx"] -= 2 * vn * nx; b["vy"] -= 2 * vn * ny
                     sp = math.hypot(b["vx"], b["vy"])
-                    if sp < c["speed_min"]:
+                    if sp < c["speed_min"] and not self.done:
                         b["vx"] *= c["speed_min"] / sp; b["vy"] *= c["speed_min"] / sp
                     j = self.rng.uniform(-0.06, 0.06)
                     cj, sj = math.cos(j), math.sin(j)
