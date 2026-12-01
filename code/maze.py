@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """
-Jeu « maze » : de l'eau coule d'un réservoir dans un dédale de chambres reliées par
-des passages étroits et des cloisons, jusqu'à l'unique sortie (≈ 60 s), puis se vide.
+Jeu « maze » : de l'eau coule d'un réservoir dans un labyrinthe à couloirs arrondis,
+jusqu'à l'unique sortie (≈ 60 s), puis se vide.
 
 Le fluide est une simulation de particules (SPH, relaxation double densité de Clavet
 et al. 2005) : gravité, inertie, éclaboussures et pression. Comme la source est en haut,
@@ -83,151 +83,78 @@ class Audio:
 FS = 2                      # taille d'une case de la grille fine (px)
 GW, GH = W // FS, H // FS
 WALL = 14                   # épaisseur des murs (px)
-GAP = 46                    # ouverture d'un passage (≈ 32 px utiles après les arrondis des murs)
-
-
-# ------------------------------------------------------------------ géométrie : chambres
+# ------------------------------------------------------------------ géométrie : couloirs arrondis
 class Layout:
-    X0, X1, Y0, Y1 = 150, 930, 430, 1430
-    NC, NR = 3, 5
+    NC, NR, C = 8, 10, 96          # grille du labyrinthe (pas de 96 px)
+    CW = 50                        # largeur d'un couloir (px)
+    X0 = (W - NC * C) // 2
+    Y0 = 430
+    Y1 = Y0 + NR * C
+    X1 = X0 + NC * C
     tank = (W // 2 - 150, 250, W // 2 + 150, 360)     # intérieur du réservoir
-    pool = (150, 1470, 930, 1580)
+    pool = (X0, Y1 + 50, X1, Y1 + 160)
     drain_w = 44
 
-    @property
-    def rw(self): return (self.X1 - self.X0) / self.NC
-    @property
-    def rh(self): return (self.Y1 - self.Y0) / self.NR
-
-    def room(self, c, r):
-        return (self.X0 + c * self.rw, self.Y0 + r * self.rh, self.X0 + (c + 1) * self.rw, self.Y0 + (r + 1) * self.rh)
+    def P(self, i, j):
+        return (self.X0 + i * self.C + self.C / 2, self.Y0 + j * self.C + self.C / 2)
 
 
-def make_chambers(rng, L):
-    """Arbre couvrant aléatoire sur la grille de chambres + cloisons internes."""
-    NC, NR = L.NC, L.NR
-    start = (NC // 2, 0)
-    seen = {start}; stack = [start]; edges = set(); parent = {start: None}
+def make_corridors(rng, L):
+    """Labyrinthe parfait (DFS) + quelques boucles ; sortie en bas, loin de l'entrée."""
+    start = (L.NC // 2, 0)
+    seen = {start}; stack = [start]; links = []; depth = {start: 0}
     while stack:
-        c, r = stack[-1]
-        nb = [(c + dc, r + dr) for dc, dr in ((1, 0), (-1, 0), (0, 1), (0, -1))
-              if 0 <= c + dc < NC and 0 <= r + dr < NR and (c + dc, r + dr) not in seen]
+        i, j = stack[-1]
+        nb = [(i + a, j + b) for a, b in ((1, 0), (-1, 0), (0, 1), (0, -1))
+              if 0 <= i + a < L.NC and 0 <= j + b < L.NR and (i + a, j + b) not in seen]
         if not nb:
             stack.pop(); continue
-        n = rng.choice(nb)
-        edges.add(frozenset(((c, r), n))); seen.add(n); parent[n] = (c, r); stack.append(n)
-    for c in range(NC):          # une ou deux boucles
-        for r in range(NR):
-            for n in ((c + 1, r), (c, r + 1)):
-                if n[0] < NC and n[1] < NR and rng.random() < 0.08:
-                    edges.add(frozenset(((c, r), n)))
-    def depth(n):
-        d = 0
-        while parent[n] is not None:
-            n = parent[n]; d += 1
-        return d
-    exit_room = max([(c, NR - 1) for c in range(NC)], key=lambda n: (depth(n), rng.random()))
-    # passages
-    gaps = {}
-    for e in edges:
-        a, b = sorted(e)
-        if a[1] == b[1]:        # voisins gauche/droite : trou dans le mur vertical
-            gaps[e] = rng.choices(["low", "high", "mid"], [0.45, 0.35, 0.2])[0]
-        else:                   # voisins haut/bas : trou dans le plancher
-            gaps[e] = rng.choice([rng.uniform(0.18, 0.32), rng.uniform(0.68, 0.82)])
-    baffles = {}
-    for c in range(NC):
-        for r in range(NR):
-            if (c, r) != start and rng.random() < 0.5:
-                baffles[(c, r)] = (rng.choice(["hang", "stand"]), rng.uniform(0.45, 0.55))
-    exit_u = rng.choice([0.25, 0.75])
-    return dict(start=start, edges=edges, gaps=gaps, baffles=baffles, exit_room=exit_room, exit_u=exit_u)
+        n = rng.choice(nb); seen.add(n); stack.append(n); links.append(((i, j), n)); depth[n] = depth[(i, j)] + 1
+    for _ in range(5):
+        i, j = rng.randrange(L.NC - 1), rng.randrange(L.NR)
+        links.append(((i, j), (i + 1, j)))
+    bottom = [(i, L.NR - 1) for i in range(1, L.NC - 1)]
+    exit_cell = max(bottom, key=lambda n: (depth[n] + rng.uniform(0, 6)))
+    return dict(start=start, links=links, exit=exit_cell)
 
 
 def draw_geometry(L, M, ss=2):
-    wall = Image.new("L", (W * ss, H * ss), 0)
+    """Le sol (couloirs) est dessiné ; les murs sont l'anneau autour du sol."""
     floor = Image.new("L", (W * ss, H * ss), 0)
-    dw, df = ImageDraw.Draw(wall), ImageDraw.Draw(floor)
-    r = WALL * ss / 2
+    d = ImageDraw.Draw(floor)
+    S_ = lambda pt: (pt[0] * ss, pt[1] * ss)
+    cw = L.CW * ss
 
-    def seg(a, b):
-        (ax, ay), (bx, by) = a, b
-        dw.line([(ax * ss, ay * ss), (bx * ss, by * ss)], fill=255, width=int(WALL * ss))
-        for (px, py) in (a, b):
-            dw.ellipse([px * ss - r, py * ss - r, px * ss + r, py * ss + r], fill=255)
+    def dot(pt, w=cw):
+        x, y = S_(pt); d.ellipse([x - w / 2, y - w / 2, x + w / 2, y + w / 2], fill=255)
 
-    def rect(x1, y1, x2, y2):
-        df.rectangle([x1 * ss, y1 * ss, x2 * ss, y2 * ss], fill=255)
+    def line(a, b, w=cw):
+        d.line([S_(a), S_(b)], fill=255, width=int(w)); dot(a, w); dot(b, w)
 
-    def hwall(x1, x2, y, gaps_x):         # mur horizontal avec trous centrés en gaps_x
-        xs = [x1]
-        for g in sorted(gaps_x):
-            xs += [g - GAP / 2, g + GAP / 2]
-        xs.append(x2)
-        for k in range(0, len(xs), 2):
-            if xs[k + 1] - xs[k] > 1:
-                seg((xs[k], y), (xs[k + 1], y))
-
-    def vwall(x, y1, y2, gaps_y):
-        ys = [y1]
-        for g in sorted(gaps_y):
-            ys += [g - GAP / 2, g + GAP / 2]
-        ys.append(y2)
-        for k in range(0, len(ys), 2):
-            if ys[k + 1] - ys[k] > 1:
-                seg((x, ys[k]), (x, ys[k + 1]))
-
-    rect(L.X0, L.Y0, L.X1, L.Y1)
-    rw, rh = L.rw, L.rh
-    sx = L.room(*M["start"]); entry_x = (sx[0] + sx[2]) / 2
-    ex_room = L.room(*M["exit_room"]); exit_x = ex_room[0] + rw * M["exit_u"]
-    # contour
-    hwall(L.X0, L.X1, L.Y0, [entry_x])
-    hwall(L.X0, L.X1, L.Y1, [exit_x])
-    vwall(L.X0, L.Y0, L.Y1, []); vwall(L.X1, L.Y0, L.Y1, [])
-    # murs intérieurs
-    for c in range(L.NC):
-        for rr in range(L.NR):
-            x1, y1, x2, y2 = L.room(c, rr)
-            if c + 1 < L.NC:
-                e = frozenset(((c, rr), (c + 1, rr)))
-                g = []
-                if e in M["gaps"]:
-                    g = [{"low": y2 - GAP / 2 - 2, "high": y1 + GAP / 2 + 2, "mid": (y1 + y2) / 2}[M["gaps"][e]]]
-                vwall(x2, y1, y2, g)
-            if rr + 1 < L.NR:
-                e = frozenset(((c, rr), (c, rr + 1)))
-                g = [x1 + rw * M["gaps"][e]] if e in M["gaps"] else []
-                hwall(x1, x2, y2, g)
-            if (c, rr) in M["baffles"]:
-                kind, u = M["baffles"][(c, rr)]
-                bx = x1 + rw * u
-                if kind == "hang":       # cloison suspendue : l'eau passe dessous
-                    seg((bx, y1), (bx, y2 - 44))
-                else:                    # cloison posée : l'eau doit passer par-dessus
-                    seg((bx, y2), (bx, y1 + 66))
+    for a, b in M["links"]:
+        line(L.P(*a), L.P(*b))
     # réservoir + tuyau d'arrivée
     tx1, ty1, tx2, ty2 = L.tank
+    entry_x, ey = L.P(*M["start"])
     pw = 40
-    rect(entry_x - pw / 2, ty2, entry_x + pw / 2, L.Y0)
-    seg((entry_x - pw / 2 - WALL / 2, ty2), (entry_x - pw / 2 - WALL / 2, L.Y0))
-    seg((entry_x + pw / 2 + WALL / 2, ty2), (entry_x + pw / 2 + WALL / 2, L.Y0))
-    seg((tx1, ty1 - 20), (tx1, ty2)); seg((tx2, ty1 - 20), (tx2, ty2))
-    seg((tx1, ty2), (entry_x - pw / 2 - WALL / 2, ty2)); seg((entry_x + pw / 2 + WALL / 2, ty2), (tx2, ty2))
+    d.rectangle([S_((tx1, ty1 - 30)), S_((tx2, ty2))], fill=255)
+    line((entry_x, ty2 - 10), (entry_x, ey), pw)
     # sortie -> bassin avec bonde
+    exit_x, oy = L.P(*M["exit"])
     px1, py1, px2, py2 = L.pool
-    rect(exit_x - pw / 2, L.Y1, exit_x + pw / 2, py1)
-    seg((exit_x - pw / 2 - WALL / 2, L.Y1), (exit_x - pw / 2 - WALL / 2, py1))
-    seg((exit_x + pw / 2 + WALL / 2, L.Y1), (exit_x + pw / 2 + WALL / 2, py1))
-    rect(px1, py1, px2, py2)
-    hwall(px1, px2, py1, [exit_x]) if False else None
-    seg((px1, py1), (exit_x - pw / 2 - WALL / 2, py1)); seg((exit_x + pw / 2 + WALL / 2, py1), (px2, py1))
-    vwall(px1, py1, py2, []); vwall(px2, py1, py2, [])
+    line((exit_x, oy), (exit_x, py1 + 10), pw)
+    d.rounded_rectangle([S_((px1, py1)), S_((px2, py2))], radius=20 * ss, fill=255)
     dx = (px1 + px2) / 2 if abs((px1 + px2) / 2 - exit_x) > 120 else (px1 + 90 if exit_x > W / 2 else px2 - 90)
-    seg((px1, py2), (dx - L.drain_w / 2 - WALL / 2, py2)); seg((dx + L.drain_w / 2 + WALL / 2, py2), (px2, py2))
-    rect(dx - L.drain_w / 2, py2, dx + L.drain_w / 2, py2 + 60)
-    wall = np.array(wall.resize((W, H), Image.LANCZOS)).astype("f4") / 255
-    floor = np.array(floor.resize((W, H), Image.BILINEAR)).astype("f4") / 255
+    d.rectangle([S_((dx - L.drain_w / 2, py2 - 5)), S_((dx + L.drain_w / 2, py2 + 70))], fill=255)
+    floor = np.array(floor.resize((W, H), Image.LANCZOS)).astype("f4") / 255
+    inside = floor > 0.5
+    ring = ndimage.distance_transform_edt(~inside)
+    wall = np.clip((WALL + 0.5 - ring) / 1.5, 0, 1) * (~inside)
+    wall[ty1 - 60:ty1 - 28, :] *= np.linspace(1, 0, 32)[:, None] * 0 + 1   # bord du réservoir ouvert
+    # le réservoir est ouvert en haut
+    open_top = np.zeros_like(wall); open_top[:ty1 - 28, tx1:tx2 + 1] = 1
+    wall = wall * (1 - open_top)
+    wall = np.clip(ndimage.gaussian_filter(wall, 0.7), 0, 1).astype("f4")
     floor = np.clip(floor - wall, 0, 1)
     return wall, floor, entry_x, exit_x, pw
 
@@ -383,13 +310,13 @@ def make_cfg(seed):
 
 
 def solve(seed):
-    """Choisit un dédale où l'eau doit remplir ~50-65 % des chambres avant de sortir."""
+    """Choisit un labyrinthe où l'eau doit remplir ~50-65 % des couloirs avant de sortir."""
     cfg = make_cfg(seed)
     L = Layout()
     best = None
     for k in range(30):
         rng = random.Random(seed * 1000 + k)
-        M = make_chambers(rng, L)
+        M = make_corridors(rng, L)
         wall, floor, entry_x, exit_x, pw = draw_geometry(L, M)
         vol, frac = flood(L, floor, entry_x, exit_x, pw)
         sc = abs(frac - 0.58)
@@ -411,7 +338,7 @@ def generate(seed, out_path):
     tx1, ty1, tx2, ty2 = L.tank
     pipe = (entry_x - pw / 2 + 4, entry_x + pw / 2 - 4, ty2 + 10)
     s_ = Fluid.h / 2.4
-    n_need = vol / (s_ * s_ * 0.866) * 1.5   # mesuré : il faut ~1,5x le volume hydrostatique
+    n_need = vol / (s_ * s_ * 0.866) * 2.1   # mesuré : il faut ~2x le volume hydrostatique
     fl = Fluid(floor, pipe, rate=n_need / cfg["target"], drain_y=L.pool[3] + 40)
     base_rate = fl.rate
     t0 = 1.0
