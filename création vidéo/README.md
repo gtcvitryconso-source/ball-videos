@@ -1,0 +1,26 @@
+# Création vidéo
+
+Dossier des nouvelles créations (au-delà des jeux de `code/` et de la vidéo éducative de `edu/`).
+
+## Compte rendu au 2 décembre 2026
+
+### Mise en place (30 nov.)
+- Premières vidéos : strings_001, série « grow », série « cups ».
+- `code/daily.py` rend la vidéo suivante de la rotation et l'ajoute à la file d'attente de `state.json`, puis elle est programmée dans Buffer.
+- Programmation TikTok (reecordkama) : 1 post/jour à 19:30 (Paris), jamais avant le 7 déc., trous du calendrier comblés en priorité, pas le même jeu deux jours de suite si possible, marqué « généré par IA », max 10 posts programmés (offre gratuite), max 2 vidéos par exécution, jamais de suppression ni de publication immédiate.
+
+### Strings (1er déc.)
+- Les billes s'arrêtent quand le chrono atteint 0.
+
+### Maze — eau dans un labyrinthe (1er-2 déc.)
+Pression → vraie simulation de fluide (SPH), sortie unique, chrono → chambres/cloisons, couleur selon la pression, bonde, son d'eau + musique → couloirs arrondis → labyrinthe circulaire, 30 i/s, ~60 s, aperçu `--fast` → débit corrigé, ajout à la rotation → accéléré automatique si l'eau tarde.
+
+### Quoridor — 2 bots (2 déc.)
+Création → bots économes en murs, nouvelles couleurs, sons marimba/cloche → suspense (pointillés, compteur, ralenti + cœur à 2 cases, rebondissements, rythme plus rapide) → bande-son de suspense → tic-tac retiré, volume normalisé, ajout à la rotation, stock de 5 vidéos.
+
+### Éducatif « Fusée » (`edu/`, 2 déc.)
+Retour du 1er étage du Falcon 9 en 5 « problèmes », voix off française, v2 avec effets.
+
+### État
+- Buffer : 10/10 posts programmés (7 → 30 déc.).
+- En attente : 9 vidéos (1 grow, 3 maze, 5 quoridor).
