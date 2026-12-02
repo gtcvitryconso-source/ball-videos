@@ -257,13 +257,13 @@ class Fluid:
         if self.acc < nrow or not self.emitting:
             return
         if len(self.x):
-            near = (self.x[:, 1] < y + self.s * 1.2) & (self.x[:, 0] > x1 - 4) & (self.x[:, 0] < x2 + 4)
+            near = (self.x[:, 1] < y + self.s * 0.9) & (self.x[:, 0] > x1 - 4) & (self.x[:, 0] < x2 + 4)
             if near.any():           # le tuyau est plein jusqu'à la source
                 return
         self.acc -= nrow
         xs = np.linspace(x1, x2, nrow) + np.random.uniform(-0.6, 0.6, nrow)
         nx = np.c_[xs, np.full(nrow, y) + np.random.uniform(-0.5, 0.5, nrow)]
-        nv = np.c_[np.zeros(nrow), np.full(nrow, 300 * self.dt)]
+        nv = np.c_[np.zeros(nrow), np.full(nrow, 550 * self.dt)]
         self.x = np.vstack([self.x, nx]); self.v = np.vstack([self.v, nv])
         self.press = np.concatenate([self.press, np.zeros(nrow)])
         self.emitted += nrow
@@ -372,7 +372,7 @@ def generate(seed, out_path, fast=False):
     tx1, ty1, tx2, ty2 = L.tank
     pipe = (entry_x - pw / 2 + 4, entry_x + pw / 2 - 4, ty2 + 10)
     s_ = Fluid.h / 2.4
-    n_need = vol / (s_ * s_ * 0.866) * 3.0   # mesuré : il faut ~3x le volume hydrostatique
+    n_need = vol / (s_ * s_ * 0.866) * 1.7   # mesuré : ~1,7x le volume hydrostatique
     fl = Fluid(floor, pipe, rate=n_need / cfg["target"], drain_y=L.pool[3] + 40)
     base_rate = fl.rate
     t0 = 1.0

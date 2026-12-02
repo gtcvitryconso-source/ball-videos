@@ -12,13 +12,14 @@ STATE = os.path.join(ROOT, "state.json")
 RAW = "https://raw.githubusercontent.com/gtcvitryconso-source/ball-videos/main/"
 
 # rotation : alterne les trois jeux, et les deux fins de grow
-ROTATION = [("grow", "trapped"), ("cups", None), ("strings", None),
-            ("grow", "escaped"), ("cups", None), ("grow", "trapped"),
-            ("cups", None), ("grow", "escaped"), ("strings", None)]
+ROTATION = [("grow", "trapped"), ("maze", None), ("cups", None), ("strings", None),
+            ("grow", "escaped"), ("maze", None), ("cups", None), ("grow", "trapped"),
+            ("maze", None), ("cups", None), ("grow", "escaped"), ("strings", None)]
 
 TAGS = {"grow": "#satisfying #physics #simulation #oddlysatisfying #bouncingball #fyp",
         "cups": "#cupgame #findtheball #satisfying #brainteaser #eyetest #fyp",
-        "strings": "#satisfying #physics #simulation #marblerace #oddlysatisfying #fyp"}
+        "strings": "#satisfying #physics #simulation #marblerace #oddlysatisfying #fyp",
+        "maze": "#satisfying #oddlysatisfying #water #maze #physics #simulation #relaxing #fyp"}
 CAPTIONS = {
     "grow": ["It grows with every bounce… will it make it out in time? 🫧",
              "Every bounce makes it bigger. Escape or stuck forever? 👀",
@@ -34,19 +35,28 @@ CAPTIONS = {
     "strings": ["Who ends with more strings? Pick a color 👇",
                 "Every bounce adds a string. Touch a rival's string to steal it 🧵",
                 "Steal or be stolen. Who wins this one? 👀"],
+    "maze": ["Breathe out and watch the water find its way out 🌊",
+             "Pressure always finds a way 💧",
+             "Watch it fill every corner until it escapes 🫧",
+             "So satisfying when it finally gets out 💧",
+             "Slow down for a minute and watch the water 🌊"],
 }
 
 
 def main():
     st = json.load(open(STATE)) if os.path.exists(STATE) else {"i": 0, "seed": 100, "last_cups_answer": None}
     game, want = ROTATION[st["i"] % len(ROTATION)]
-    import studio3d as S
     os.makedirs(os.path.join(ROOT, "v"), exist_ok=True)
     for attempt in range(6):
         seed = st["seed"]; st["seed"] += 1
         name = f"v/{game}_{seed:04d}.mp4"
         out = os.path.join(ROOT, name)
-        info = S.generate(game, seed, out, want) if game == "grow" else S.generate(game, seed, out)
+        if game == "maze":   # simulation de fluide, sans OpenGL (~7 min de rendu)
+            import maze as Mz
+            info = Mz.generate(seed, out)
+        else:
+            import studio3d as S
+            info = S.generate(game, seed, out, want) if game == "grow" else S.generate(game, seed, out)
         # cups : éviter deux fois de suite la même réponse
         if game == "cups" and info.get("answer") == st.get("last_cups_answer") and attempt < 5:
             os.remove(out); os.remove(os.path.splitext(out)[0] + ".json")

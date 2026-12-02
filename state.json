@@ -1,15 +1,23 @@
 {
-  "i": 1,
+  "i": 2,
   "seed": 101,
   "last_cups_answer": null,
   "pending": [
     {
       "file": "v/grow_0100.mp4",
       "url": "https://raw.githubusercontent.com/gtcvitryconso-source/ball-videos/main/v/grow_0100.mp4",
-      "caption": "Every bounce makes it bigger. Escape or stuck forever? 👀\n\n#satisfying #physics #simulation #oddlysatisfying #bouncingball #fyp",
+      "caption": "Every bounce makes it bigger. Escape or stuck forever? \ud83d\udc40\n\n#satisfying #physics #simulation #oddlysatisfying #bouncingball #fyp",
       "game": "grow",
       "result": "trapped",
       "duration": 10.73
+    },
+    {
+      "file": "v/maze_0002.mp4",
+      "url": "https://raw.githubusercontent.com/gtcvitryconso-source/ball-videos/main/v/maze_0002.mp4",
+      "caption": "Breathe out and watch the water find its way out \ud83c\udf0a\n\n#satisfying #oddlysatisfying #water #maze #physics #simulation #relaxing #fyp",
+      "game": "maze",
+      "result": "escaped",
+      "duration": 58.77
     }
   ]
 }
