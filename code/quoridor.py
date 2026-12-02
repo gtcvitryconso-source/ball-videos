@@ -89,6 +89,22 @@ class Game:
                     seen[v] = seen[u] + 1; q.append(v)
         return None
 
+    def path(self, p):
+        start = self.pos[p]; g = self.goal[p]
+        par = {start: None}; q = deque([start])
+        while q:
+            u = q.popleft()
+            if u[0] == g:
+                out = []
+                while u is not None:
+                    out.append(u); u = par[u]
+                return out[::-1]
+            for d in ((1, 0), (-1, 0), (0, 1), (0, -1)):
+                v = (u[0] + d[0], u[1] + d[1])
+                if v not in par and self.open_(u, v):
+                    par[v] = u; q.append(v)
+        return [start]
+
     def moves(self, p):
         """Déplacements légaux (avec saut par-dessus l'adversaire)."""
         me, op = self.pos[p], self.pos[1 - p]
@@ -193,11 +209,24 @@ def choose_game(seed):
         loser_d = g.dist(1 - win)
         walls = sum(1 for e in log if e["kind"] == "wall")
         late = sum(1 for e in log[int(n * 0.6):] if e["kind"] == "wall")
-        sc = (abs(n - 64) / 10 + max(0, loser_d - 2) * 1.5 + abs(walls - 12) * 0.25
-              + max(0, 3 - late) * 0.8 + (2.0 if walls >= 19 else 0))
+        # changements de leader (qui a le moins de cases à faire)
+        gg = Game(); lead = 0; changes = 0
+        for e in log:
+            if e["kind"] == "wall":
+                gg.walls.append(e["wall"]); gg.blocked |= set(gg.edges_of(e["wall"]))
+            else:
+                gg.pos[e["p"]] = e["to"]
+            d0, d1 = gg.dist(0), gg.dist(1)
+            l = (d0 < d1) - (d0 > d1)
+            if l and lead and l != lead:
+                changes += 1
+            if l:
+                lead = l
+        sc = (abs(n - 80) / 12 + max(0, loser_d - 1) * 2.0 - min(changes, 6) * 0.6
+              + max(0, 3 - late) * 0.8 + max(0, walls - 14) * 0.7)
         if best is None or sc < best[0]:
             best = (sc, log, win, seed * 1000 + k)
-        if sc < 1.5:
+        if sc < -1.5:
             break
     return best[1], best[2], best[3]
 
@@ -214,7 +243,7 @@ class Painter:
         self.cell = 96 * S; self.gap = 12 * S
         self.pitch = self.cell + self.gap
         bw = N * self.pitch - self.gap
-        self.x0 = (self.w - bw) / 2; self.y0 = 470 * S
+        self.x0 = (self.w - bw) / 2; self.y0 = 520 * S
         self.F = lambda path, size: ImageFont.truetype(path, max(8, int(size * S)))
         self.bg = self._background()
         self.ball = {p: self._ball(col) for p, col in ((0, RED), (1, BLUE))}
@@ -295,6 +324,13 @@ class Painter:
             k = ease((t - born) / 0.22)
             col = RED_L if p == 0 else BLUE_L
             d.rounded_rectangle(self.wall_rect(w, 0.3 + 0.7 * k), radius=6 * S, fill=col + (255,))
+        # chemin le plus court de chaque bille, en pointillés
+        if "paths" in st:
+            for p in (0, 1):
+                col = RED if p == 0 else BLUE
+                for k, cell in enumerate(st["paths"][p][1:]):
+                    x, y = self.cc(cell); r_ = 5 * S
+                    d.ellipse([x - r_, y - r_, x + r_, y + r_], fill=col + (150,))
         # billes
         for p in (0, 1):
             x, y = st["ball"][p]
@@ -310,11 +346,21 @@ class Painter:
             tw = d.textlength(txt, font=font); d.text(((self.w - tw) / 2, y), txt, font=font, fill=fill)
         ctext("Who Escapes First?", F(FONT_BOLD, 74), 110 * S, (242, 236, 226))
         ctext("each turn: move 1 step or place a wall", F(FONT_SEMI, 32), 205 * S, (150, 160, 185))
-        hy = 330 * S
+        hy = 290 * S
         for p, (nm, col, xx) in enumerate(((NAMES[0], RED, 0.27), (NAMES[1], BLUE, 0.73))):
             cx = self.w * xx
             f1 = F(FONT_SEMI, 30)
             d.text((cx - d.textlength(nm, font=f1) / 2, hy), nm, font=f1, fill=col)
+            if "dist" in st:     # cases restantes avant la sortie
+                dv = st["dist"][p]; pv = st["prev_dist"][p]
+                f3 = F(FONT_BOLD, 64)
+                txt = f"{dv}"
+                d.text((cx - d.textlength(txt, font=f3) / 2 - 30 * S, hy + 92 * S), txt, font=f3, fill=(242, 236, 226))
+                f4 = F(FONT_SEMI, 26)
+                d.text((cx + d.textlength(txt, font=f3) / 2 - 22 * S, hy + 122 * S), "steps", font=f4, fill=(150, 160, 185))
+                if dv > pv and st["since"] < 0.9:
+                    f5 = F(FONT_BOLD, 34)
+                    d.text((cx + 70 * S, hy + 96 * S), f"+{dv - pv}", font=f5, fill=(255, 90, 90))
             n = st["walls_left"][p]
             bw, bh, sp_ = 10 * S, 34 * S, 7 * S
             tot = 10 * bw + 9 * sp_
@@ -333,7 +379,7 @@ class Painter:
             f2 = F(FONT_BOLD, 96)
             lay = Image.new("RGBA", img.size, (0, 0, 0, 0)); ld = ImageDraw.Draw(lay)
             tw = ld.textlength(txt, font=f2)
-            ld.text(((self.w - tw) / 2, 1430 * S), txt, font=f2, fill=col + (int(255 * a),))
+            ld.text(((self.w - tw) / 2, 1480 * S), txt, font=f2, fill=col + (int(255 * a),))
             img.alpha_composite(lay)
         return img.convert("RGB")
 
@@ -380,6 +426,11 @@ def make_audio(dur, events, seed):
             Lr = int(0.25 * SR); nz = rng.normal(0, 1, Lr)
             nz = np.convolve(nz, np.ones(12) / 12, "same") * np.sin(np.linspace(0, np.pi, Lr)) * 0.05
             sr0 = max(0, st - Lr); e_ = min(Lr, len(buf) - sr0); buf[sr0:sr0 + e_] += nz[:e_]
+        elif kind == "beat":   # battement de cœur quand quelqu'un est à 2 cases
+            L = int(0.45 * SR); ts = np.arange(L) / SR; w = np.zeros(L)
+            for o_ in (0.0, 0.16):
+                k0 = int(o_ * SR); tt_ = ts[:L - k0]
+                w[k0:] += np.sin(2 * np.pi * (48 + 30 * np.exp(-tt_ * 25)) * tt_) * np.exp(-tt_ * 14) * (0.5 if o_ == 0 else 0.35)
         elif kind == "wall":   # « clac » de bâton posé
             L = int(0.25 * SR); ts = np.arange(L) / SR
             nz = rng.normal(0, 1, L)
@@ -402,17 +453,32 @@ def generate(seed, out_path, fast=False, length=60.0):
     set_palette(seed)
     S = 0.5 if fast else 1.0
     P = Painter(S)
-    intro, outro = 1.5, 4.0
-    td = max(0.35, min(1.2, (length - intro - outro) / len(log)))   # durée d'un coup
-    total = intro + len(log) * td + outro
+    intro, outro = 1.2, 3.5
+    # replay : distances / chemins après chaque coup, pour le HUD, les pointillés et le ralenti
+    gg = Game(); states = [(gg.path(0), gg.path(1), gg.dist(0), gg.dist(1))]
+    for e in log:
+        if e["kind"] == "wall":
+            gg.walls.append(e["wall"]); gg.blocked |= set(gg.edges_of(e["wall"]))
+        else:
+            gg.pos[e["p"]] = e["to"]
+        states.append((gg.path(0), gg.path(1), gg.dist(0), gg.dist(1)))
+    slow = [min(states[i][2], states[i][3]) <= 2 for i in range(len(log))]
+    base = 0.5
+    durs = [base * (2.0 if sl else 1.0) for sl in slow]
+    t_ = intro
+    for e, dd in zip(log, durs):
+        e["t"] = t_; e["dur"] = dd; t_ += dd
+    td = base
+    total = t_ + outro
     g = Game()
     st = dict(walls=[], walls_left=[10, 10], turn=log[0]["p"], ball={0: P.cc(g.pos[0]), 1: P.cc(g.pos[1])}, hop={0: 0, 1: 0})
     events = []
     for i, e in enumerate(log):
-        e["t"] = intro + i * td
         prog = (e["to"][0] if e["p"] == 0 else N - 1 - e["to"][0]) if e["kind"] == "move" else 0
-        events.append((e["t"] + (0.55 * td if e["kind"] == "move" else 0.0), e["kind"], e["p"], prog))
-    t_win = intro + len(log) * td
+        events.append((e["t"] + (0.5 * min(e["dur"], 0.6) if e["kind"] == "move" else 0.0), e["kind"], e["p"], prog))
+        if slow[i]:
+            events.append((e["t"], "beat", e["p"], 0))
+    t_win = t_
     events.append((t_win, "win", win, 0))
     tmp = tempfile.mkdtemp()
     vid, wav = os.path.join(tmp, "v.mp4"), os.path.join(tmp, "a.wav")
@@ -437,11 +503,16 @@ def generate(seed, out_path, fast=False, length=60.0):
                     cur = e
             if cur is None:
                 st["ball"][p] = P.cc(Game().pos[p]); continue
-            k = ease((t - cur["t"]) / (0.6 * td))
+            k = ease((t - cur["t"]) / (0.75 * min(cur["dur"], 0.6)))
             a, b = P.cc(cur["frm"]), P.cc(cur["to"])
             st["ball"][p] = (a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k)
             st["hop"][p] = math.sin(math.pi * k) if 0 < k < 1 else 0
         st["turn"] = log[li]["p"] if li < len(log) else None
+        stt = states[li]
+        st["paths"] = (stt[0], stt[1]); st["dist"] = (stt[2], stt[3])
+        st["prev_dist"] = (states[max(li - 1, 0)][2], states[max(li - 1, 0)][3])
+        st["since"] = t - (log[li - 1]["t"] if li > 0 else 0)
+        st["tense"] = li < len(log) and slow[li]
         banner = None
         if t >= t_win:
             a = min(1, (t - t_win) / 0.4)
