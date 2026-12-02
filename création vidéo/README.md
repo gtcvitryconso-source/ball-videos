@@ -21,6 +21,11 @@ Création → bots économes en murs, nouvelles couleurs, sons marimba/cloche �
 ### Éducatif « Fusée » (`edu/`, 2 déc.)
 Retour du 1er étage du Falcon 9 en 5 « problèmes », voix off française, v2 avec effets.
 
+### Éducatif « espace » — Artemis II (`edu/`, 2 déc. après-midi)
+- Montage à partir d'images NASA (`edu/nasa/`), vidéo validée : 02_retour_artemis2 (« Comment revient-on de la Lune ? »).
+- Vidéo décollage (`edu/launch/`) : 01_decollage_artemis2 (« Comment décolle une fusée lunaire ? »).
+- `edu/PLANNING.md` : décollage en 1er, retour en 2e. Compte TikTok « espace » pas encore créé ni relié à Buffer.
+
 ### État
 - Buffer : 10/10 posts programmés (7 → 30 déc.).
 - En attente : 9 vidéos (1 grow, 3 maze, 5 quoridor).
