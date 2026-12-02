@@ -22,7 +22,8 @@ SEGS = [
 
 
 def seg_frames(seg):
-    t0, t1, f, ss, sp, cx, z0, z1 = seg
+    t0, t1, f, ss, sp, cx, z0, z1 = seg[:8]
+    cy = seg[8] if len(seg) > 8 else 0.5
     n = int(round((t1 - t0) * FPS))
     hh = int(H * M); ww = int(W * M)
     vf = (f"setpts=PTS/{sp},fps={FPS},eq=contrast=1.07:saturation=1.18,"
@@ -35,7 +36,7 @@ def seg_frames(seg):
         if len(buf) == ww * hh * 3: last = np.frombuffer(buf, np.uint8).reshape(hh, ww, 3)
         z = z0 + (z1 - z0) * ease(i / max(1, n - 1))
         cw = min(ww, int(round(W * M / z))); ch = min(hh, int(round(H * M / z)))
-        x0 = (ww - cw) // 2; y0 = (hh - ch) // 2
+        x0 = (ww - cw) // 2; y0 = int(round((hh - ch) * cy))
         im = Image.fromarray(last[y0:y0 + ch, x0:x0 + cw]).resize((W, H), Image.BILINEAR)
         yield np.array(im)
     p.stdout.close(); p.wait()
@@ -64,7 +65,6 @@ def main(voice, words_path, out, cfg_path=None):
     words = json.load(open(words_path)); chunks = make_chunks(words, 20)
     find = lambda s, after=0.0: next(w["t"] for w in words if w["w"] == s and w["t"] >= after)
     P = [w["t"] for w in words if w["w"] == "Problème"]
-    k_q = find("quarante"); k_d = find("deux", P[0] + 1); k_p = find("parachutes"); k_tr = find("trentaine"); k_to = find("touche")
     end = SEGS[-1][1]
     if cfg:
         Pe = P + [cfg["END_P"](words, find)]
@@ -72,6 +72,7 @@ def main(voice, words_path, out, cfg_path=None):
         PILLS = cfg["PILLS"](find, P)
         HOOK = cfg["HOOK"]; CTA = cfg["CTA"](find)
     else:
+        k_q = find("quarante"); k_d = find("deux", P[0] + 1); k_p = find("parachutes"); k_tr = find("trentaine"); k_to = find("touche")
         TITLES = [(P[0], P[1], "Problème 1", ["L'air devient", "du feu"]), (P[1], end, "Problème 2", ["Il faut", "freiner"])]
         PILLS = [(k_q, P[0], [("Vitesse", False), ("≈ 40 000 km/h", True)]),
                  (k_d, P[1], [("Bouclier thermique", False), ("≈ 2 800 °C", True)]),
@@ -114,7 +115,8 @@ def main(voice, words_path, out, cfg_path=None):
         au.noise(x / 10, 0.12, 0.05, 0.0, lp=50, seed=x)
     for seg in SEGS[1:]:
         au.noise(seg[0] - 0.2, 0.5, 0.08, 5.0, lp=25, seed=int(seg[0] * 10))
-    au.noise(k_to - 0.05, 1.4, 0.22, 2.5, lp=35, seed=11)
+    for x in (cfg.get("IMPACTS", []) if cfg else [k_to - 0.05]):
+        au.noise(x, 1.4, 0.22, 2.5, lp=35, seed=11)
     sfx = os.path.join(tmp, "sfx.wav"); buf = au.buf; pk = np.max(np.abs(buf)) or 1
     with wave.open(sfx, "wb") as w:
         w.setnchannels(1); w.setsampwidth(2); w.setframerate(SR)
