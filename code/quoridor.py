@@ -24,8 +24,23 @@ def _font(p, name):
 FONT_BOLD = _font("/usr/share/fonts/opentype/inter/Inter-Bold.otf", "Inter-Bold.otf")
 FONT_SEMI = _font("/usr/share/fonts/opentype/inter/Inter-SemiBold.otf", "Inter-SemiBold.otf")
 
+# paires de couleurs (nom, couleur, couleur claire) — une paire par vidéo
+PALETTES = [
+    (("GOLD", (246, 186, 64), (255, 226, 150)), ("VIOLET", (150, 100, 245), (205, 182, 255))),
+    (("CORAL", (255, 112, 96), (255, 182, 168)), ("MINT", (56, 214, 168), (160, 245, 215))),
+    (("ORANGE", (255, 140, 40), (255, 200, 140)), ("CYAN", (40, 200, 240), (160, 235, 255))),
+    (("PINK", (245, 92, 170), (255, 175, 215)), ("LIME", (150, 220, 60), (205, 245, 150))),
+]
 RED = (235, 72, 72); BLUE = (64, 128, 245)
 RED_L = (255, 150, 140); BLUE_L = (140, 185, 255)
+
+
+def set_palette(i):
+    global RED, BLUE, RED_L, BLUE_L, NAMES
+    (n0, c0, l0), (n1, c1, l1) = PALETTES[i % len(PALETTES)]
+    RED, RED_L, BLUE, BLUE_L = c0, l0, c1, l1
+    NAMES = (n0, n1)
+NAMES = ("RED", "BLUE")
 
 
 # ------------------------------------------------------------------ règles
@@ -125,8 +140,21 @@ class Bot:
                 if s > best_s:
                     best_s, best_w = s, w
         # poser un mur s'il rallonge vraiment l'adversaire, surtout quand il est en avance
-        need = 2.0 - self.aggr - (1.0 if od <= my else 0.0) - (0.6 if od <= 3 else 0.0)
-        if best_w is not None and best_s >= max(need, 0.9) and self.rng.random() < 0.9:
+        # bots économes : un mur seulement s'il rapporte gros, ou si l'adversaire menace d'arriver
+        if od <= 2:
+            need = 1.0
+        elif od <= 4:
+            need = 1.8 - 0.5 * self.aggr
+        elif od < my and od <= 6:
+            need = 3.0 - 0.5 * self.aggr
+        else:
+            need = 5.0
+        need += max(0, 6 - g.walls_left[p]) * 0.25 * (1 if od > 3 else 0)   # garder une réserve
+        if g.walls_left[p] <= 4 and od > 2:
+            need = 99                      # les 4 derniers bâtons : seulement pour bloquer in extremis
+        if od > 4 and g.walls_left[p] <= 7:
+            need += 1.5
+        if best_w is not None and best_s >= need and self.rng.random() < 0.85:
             return ("wall", best_w)
         mv = g.moves(p)
         mv.sort(key=lambda c: (g.dist_from(p, c), self.rng.random()))
@@ -157,17 +185,19 @@ def simulate(seed):
 def choose_game(seed):
     """Partie de 40 à 90 coups, serrée à la fin (le perdant à 3 cases ou moins)."""
     best = None
-    for k in range(200):
+    for k in range(60):
         log, win, g = simulate(seed * 1000 + k)
         if win is None:
             continue
         n = len(log)
         loser_d = g.dist(1 - win)
         walls = sum(1 for e in log if e["kind"] == "wall")
-        sc = abs(n - 64) / 10 + max(0, loser_d - 2) * 1.5 + (0 if walls >= 10 else (10 - walls) * 0.3)
+        late = sum(1 for e in log[int(n * 0.6):] if e["kind"] == "wall")
+        sc = (abs(n - 64) / 10 + max(0, loser_d - 2) * 1.5 + abs(walls - 12) * 0.25
+              + max(0, 3 - late) * 0.8 + (2.0 if walls >= 19 else 0))
         if best is None or sc < best[0]:
             best = (sc, log, win, seed * 1000 + k)
-        if sc < 0.8:
+        if sc < 1.5:
             break
     return best[1], best[2], best[3]
 
@@ -211,8 +241,8 @@ class Painter:
             for c in range(N):
                 x, y = self.x0 + c * self.pitch, self.y0 + r * self.pitch
                 col = (52, 56, 70)
-                if r == N - 1: col = (88, 44, 52)        # arrivée du rouge
-                if r == 0: col = (40, 58, 96)            # arrivée du bleu
+                if r == N - 1: col = tuple(int(30 + k * 0.28) for k in RED)    # arrivée du joueur 0
+                if r == 0: col = tuple(int(30 + k * 0.28) for k in BLUE)       # arrivée du joueur 1
                 d.rounded_rectangle([x, y, x + self.cell, y + self.cell], radius=14 * S, fill=col + (255,))
                 d.rounded_rectangle([x + 3 * S, y + 3 * S, x + self.cell - 3 * S, y + self.cell * 0.45],
                                     radius=12 * S, fill=tuple(min(255, k + 8) for k in col) + (255,))
@@ -281,7 +311,7 @@ class Painter:
         ctext("Who Escapes First?", F(FONT_BOLD, 74), 110 * S, (242, 236, 226))
         ctext("each turn: move 1 step or place a wall", F(FONT_SEMI, 32), 205 * S, (150, 160, 185))
         hy = 330 * S
-        for p, (nm, col, xx) in enumerate((("RED", RED, 0.27), ("BLUE", BLUE, 0.73))):
+        for p, (nm, col, xx) in enumerate(((NAMES[0], RED, 0.27), (NAMES[1], BLUE, 0.73))):
             cx = self.w * xx
             f1 = F(FONT_SEMI, 30)
             d.text((cx - d.textlength(nm, font=f1) / 2, hy), nm, font=f1, fill=col)
@@ -332,12 +362,24 @@ def make_audio(dur, events, seed):
             w = rng.normal(0, 1, L) * np.exp(-ts * 70) * 0.015
         e = min(L, len(buf) - st); buf[st:st + e] += w[:e]
     # bruitages
-    for (tt, kind, p) in events:
+    scale = [261.63, 293.66, 329.63, 392.0, 440.0, 523.25, 587.33, 659.25, 783.99, 880.0]
+    for (tt, kind, p, prog) in events:
         st = int(tt * SR)
-        if kind == "move":     # « pop » doux, plus aigu pour le rouge
-            L = int(0.18 * SR); ts = np.arange(L) / SR
-            f0 = 660 if p == 0 else 520
-            w = np.sin(2 * np.pi * (f0 + 300 * np.exp(-ts * 40)) * ts) * np.exp(-ts * 26) * 0.35
+        if kind == "move":
+            # la note monte à mesure que la bille approche de son arrivée (tension)
+            f = scale[min(prog, len(scale) - 1)] * (1.0 if p == 0 else 0.75)
+            if p == 0:   # joueur 0 : marimba boisé
+                L = int(0.5 * SR); ts = np.arange(L) / SR
+                w = (np.sin(2 * np.pi * f * ts) * np.exp(-ts * 9) + 0.35 * np.sin(2 * np.pi * 4 * f * ts) * np.exp(-ts * 40)
+                     + 0.15 * np.sin(2 * np.pi * 10 * f * ts) * np.exp(-ts * 90)) * 0.33
+            else:        # joueur 1 : cloche de verre
+                L = int(0.9 * SR); ts = np.arange(L) / SR
+                w = (np.sin(2 * np.pi * f * ts) + 0.5 * np.sin(2 * np.pi * 2.76 * f * ts) * np.exp(-ts * 6)
+                     + 0.25 * np.sin(2 * np.pi * 5.4 * f * ts) * np.exp(-ts * 14)) * np.exp(-ts * 4.5) * 0.24
+            # petit roulement de bille pendant le déplacement
+            Lr = int(0.25 * SR); nz = rng.normal(0, 1, Lr)
+            nz = np.convolve(nz, np.ones(12) / 12, "same") * np.sin(np.linspace(0, np.pi, Lr)) * 0.05
+            sr0 = max(0, st - Lr); e_ = min(Lr, len(buf) - sr0); buf[sr0:sr0 + e_] += nz[:e_]
         elif kind == "wall":   # « clac » de bâton posé
             L = int(0.25 * SR); ts = np.arange(L) / SR
             nz = rng.normal(0, 1, L)
@@ -357,6 +399,7 @@ def make_audio(dur, events, seed):
 # ------------------------------------------------------------------ orchestration
 def generate(seed, out_path, fast=False, length=60.0):
     log, win, gseed = choose_game(seed)
+    set_palette(seed)
     S = 0.5 if fast else 1.0
     P = Painter(S)
     intro, outro = 1.5, 4.0
@@ -367,9 +410,10 @@ def generate(seed, out_path, fast=False, length=60.0):
     events = []
     for i, e in enumerate(log):
         e["t"] = intro + i * td
-        events.append((e["t"] + (0.18 * td if e["kind"] == "move" else 0.0), e["kind"], e["p"]))
+        prog = (e["to"][0] if e["p"] == 0 else N - 1 - e["to"][0]) if e["kind"] == "move" else 0
+        events.append((e["t"] + (0.55 * td if e["kind"] == "move" else 0.0), e["kind"], e["p"], prog))
     t_win = intro + len(log) * td
-    events.append((t_win, "win", win))
+    events.append((t_win, "win", win, 0))
     tmp = tempfile.mkdtemp()
     vid, wav = os.path.join(tmp, "v.mp4"), os.path.join(tmp, "a.wav")
     pr = subprocess.Popen(["ffmpeg", "-y", "-loglevel", "error", "-f", "rawvideo", "-pix_fmt", "rgb24",
@@ -401,7 +445,7 @@ def generate(seed, out_path, fast=False, length=60.0):
         banner = None
         if t >= t_win:
             a = min(1, (t - t_win) / 0.4)
-            banner = (("RED ESCAPES!" if win == 0 else "BLUE ESCAPES!"), RED if win == 0 else BLUE, a)
+            banner = (f"{NAMES[win]} ESCAPES!", RED if win == 0 else BLUE, a)
         pr.stdin.write(np.asarray(P.frame(st, t, banner=banner)).tobytes())
     pr.stdin.close(); pr.wait()
     audio = make_audio(total, events, seed)
@@ -410,7 +454,7 @@ def generate(seed, out_path, fast=False, length=60.0):
         w.writeframes((audio * 32767).astype(np.int16).tobytes())
     subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-i", vid, "-i", wav, "-c:v", "copy", "-c:a", "aac",
                     "-b:a", "128k", "-shortest", out_path], check=True)
-    info = dict(game="quoridor", seed=seed, game_seed=gseed, result="red" if win == 0 else "blue",
+    info = dict(game="quoridor", seed=seed, game_seed=gseed, result=NAMES[win].lower(), colors=list(NAMES),
                 moves=len(log), walls=sum(1 for e in log if e["kind"] == "wall"), duration=round(total, 2))
     with open(os.path.splitext(out_path)[0] + ".json", "w") as fh:
         json.dump(info, fh, indent=2)
