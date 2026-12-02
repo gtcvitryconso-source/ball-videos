@@ -1,6 +1,8 @@
 # Création vidéo
 
-Dossier des nouvelles créations (au-delà des jeux de `code/` et de la vidéo éducative de `edu/`).
+Dossier des nouvelles créations (les jeux de simulation restent dans `code/`)
+
+- `edu/` : vidéos éducatives (fusée Falcon 9, Artemis II) — planning dans `edu/PLANNING.md`.
 
 ## Compte rendu au 2 décembre 2026
 
