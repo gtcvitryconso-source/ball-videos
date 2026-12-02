@@ -90,27 +90,50 @@ def generate(seed, out_path, model="house", fast=False):
     cen = P.mean(0)
     L = P - cen                                      # coordonnées locales autour du centre
 
-    # ordre de ramassage : du cœur vers l'extérieur (la boule grossit)
-    late = np.array([vox[k] in ("w", "c") for k in keys], "f8")   # porte/fenêtres à la fin
-    d = np.linalg.norm(L * [1, 1.1, 1], axis=1) + rng.uniform(0, 1.6, N) + late * 2.5
-    order = np.argsort(d)
+    # ordre de ramassage : croissance connexe à partir d'un cube de départ (la boule reste d'un seul tenant)
+    import heapq
+    late = {k: (vox[k] in ("w", "c")) for k in keys}          # porte/fenêtres/cheminée plutôt à la fin
+    idx = {k: i for i, k in enumerate(keys)}
+    seed_k = keys[int(np.argmin(np.linalg.norm(L, axis=1)))]
+    sp = np.array(seed_k, "f8")
+    noise = rng.uniform(0, 2.0, N)
+    def key(k):
+        return np.linalg.norm((np.array(k) - sp) * [1, 1.15, 1]) + noise[idx[k]] + (4.0 if late[k] else 0)
+    seen = {seed_k}; heap = [(0.0, seed_k)]; seq = []
+    while heap:
+        _, k = heapq.heappop(heap); seq.append(idx[k])
+        x, y, z = k
+        for dx in (-1, 0, 1):
+            for dy in (-1, 0, 1):
+                for dz in (-1, 0, 1):
+                    nk = (x + dx, y + dy, z + dz)
+                    if nk in idx and nk not in seen:
+                        seen.add(nk); heapq.heappush(heap, (key(nk), nk))
+    for i in range(N):                                         # au cas où (morceaux isolés)
+        if i not in set(seq): seq.append(i)
+    order = np.array(seq)
     L, COL, P = L[order], COL[order], P[order]
     N0 = 4                                           # bloc de départ
     T_START, T_END = 1.3, 12.0
     u = np.linspace(0, 1, N - N0)
-    T_ATT = np.concatenate([np.zeros(N0), T_START + (T_END - T_START) * u ** 1.3])
     HOP = 0.28
+    T_ATT = np.concatenate([np.full(N0, -HOP), T_START + (T_END - T_START) * u ** 1.3])
     T_SETTLE = T_END + HOP + 0.15                    # la boule se redresse
     T_REVEAL = T_SETTLE + 1.3
     DUR = T_REVEAL + 3.0
     nf = int(DUR * FPS)
     times = np.arange(nf) / FPS
 
-    # rayon courant de la boule
-    rad_all = np.linalg.norm(L, axis=1)
+    # pivot (centre du bloc déjà formé) et rayon, image par image
+    NATT = np.array([max(N0, int((T_ATT + HOP <= t).sum())) for t in times])
+    PIV = np.zeros((nf, 3)); p_s = L[:N0].mean(0)
+    for i in range(nf):
+        tgt_p = L[:NATT[i]].mean(0)
+        p_s = p_s + (tgt_p - p_s) * 0.08
+        PIV[i] = p_s
+    RAD = np.array([max(1.2, float(np.linalg.norm(L[:NATT[i]] - PIV[i], axis=1).max()) + 0.5) for i in range(nf)])
     def radius(t):
-        n = int(np.searchsorted(T_ATT, t, side="right"))
-        return max(1.2, float(rad_all[:max(1, n)].max()) + 0.5)
+        return RAD[min(nf - 1, int(t * FPS))]
 
     # trajectoire + rotation (roulement) précalculées
     C = np.zeros((nf, 3)); Rm = np.zeros((nf, 3, 3)); head = np.zeros(nf); rads = np.zeros(nf)
@@ -138,20 +161,17 @@ def generate(seed, out_path, model="house", fast=False):
 
     # hauteur : la boule repose sur le sol (cube le plus bas à y=0.5)
     def ground_y(i, n_att):
-        w = L[:n_att] @ Rm[i].T
+        w = (L[:n_att] - PIV[i]) @ Rm[i].T
         return 0.62 - w[:, 1].min()
 
-    # position au sol des cubes à ramasser : juste devant / à côté de leur place au moment du ramassage
+    # position au sol des cubes à ramasser : sur le chemin, juste devant la boule au moment du ramassage
+    # (la boule roule dessus et les colle à elle)
     FLOOR = np.zeros((N, 3)); YAW0 = rng.uniform(0, 2 * np.pi, N)
     for j in range(N0, N):
         i = min(nf - 1, int(T_ATT[j] * FPS))
-        n_att = int((T_ATT <= T_ATT[j]).sum()) - 1
-        slot = C[i] + L[j] @ Rm[i].T
-        out = slot - C[i]; out[1] = 0
-        nrm = np.linalg.norm(out)
-        out = out / nrm if nrm > 1e-6 else np.array([math.cos(head[i]), 0, math.sin(head[i])])
         fwd = np.array([math.cos(head[i]), 0, math.sin(head[i])])
-        p = C[i] + out * (rads[i] + 0.6) + fwd * rng.uniform(0.8, 2.8)
+        side = np.array([-fwd[2], 0, fwd[0]])
+        p = C[i] + fwd * (rads[i] * 0.8 + rng.uniform(0.2, 1.0)) + side * rng.uniform(-0.95, 0.95) * rads[i]
         FLOOR[j] = (p[0], 0.5, p[2])
     FLOOR[:N0] = C[0]
 
@@ -201,7 +221,7 @@ def generate(seed, out_path, model="house", fast=False):
             h = (t - T_REVEAL) / 0.5
             if h < 1: cy += math.sin(math.pi * h) * 1.4
         ctr = np.array([C[i][0], cy, C[i][2]])
-        world = ctr + L @ Rm[i].T                            # place de chaque cube sur la boule
+        world = ctr + (L - PIV[i]) @ Rm[i].T                            # place de chaque cube sur la boule
         pos = FLOOR.copy()
         att = T_ATT + HOP <= t
         pos[att] = world[att]
@@ -217,7 +237,9 @@ def generate(seed, out_path, model="house", fast=False):
         Rl[att] = Rm[i]
         if fl.any():
             Rl[fl] = Rm[i]
-        sc = np.where(att, 0.985, 0.95)
+        since = t - (T_ATT + HOP)
+        pulse = np.where(att & (since < 0.18), 0.22 * np.sin(np.pi * np.clip(since / 0.18, 0, 1)), 0.0)
+        sc = np.where(att, 0.985, 0.95) + pulse
         M[:, :3, :3] = Rl * sc[:, None, None]
         M[:, :3, 3] = pos; M[:, 3, 3] = 1
         inst = np.concatenate([M.transpose(0, 2, 1).reshape(N, 16), COL], 1)
