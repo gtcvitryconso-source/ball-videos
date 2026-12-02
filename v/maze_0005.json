@@ -1,0 +1,9 @@
+{
+  "game": "maze",
+  "seed": 5,
+  "result": "escaped",
+  "exit_time": 60.83,
+  "fill_frac": 0.53,
+  "particles": 5380,
+  "duration": 69.9
+}

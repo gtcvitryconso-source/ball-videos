@@ -403,12 +403,17 @@ def generate(seed, out_path, fast=False):
     nrow = yy.shape[0]
     up = lambda a: np.array(Image.fromarray(a).resize((OW, (ye - ys) * HS // R), Image.BILINEAR))[:nrow]
     t_exit = None; f = 0; flow_log = []
+    speed = 1.0                          # accéléré (time-lapse) si l'eau est en retard sur le planning
     while True:
         t = f / FPS
-        if t >= t0:
-            for _ in range(fl.sub):
-                fl.step()
         tf = max(t - t0, 0)
+        if t >= t0:
+            want = 1.0
+            if t_exit is None and tf > 0.8 * cfg["target"]:
+                want = float(min(1.0 + (tf - 0.8 * cfg["target"]) / (0.07 * cfg["target"]), 5.0))
+            speed += 0.04 * (want - speed)
+            for _ in range(int(round(fl.sub * speed))):
+                fl.step()
         x = fl.x
         if t_exit is None and len(x):
             m = (x[:, 1] > exit_y) & (np.abs(x[:, 0] - exit_x) < pw)
@@ -456,7 +461,7 @@ def generate(seed, out_path, fast=False):
         f += 1
         if t_exit is not None:
             inside = ((x[:, 1] > L.Y0) & (x[:, 1] < L.Y1)).sum() if len(x) else 0
-            if tf > t_exit + 9 or (tf > t_exit + 6 and flow_log[-1] < 25):
+            if tf > t_exit + 8 or (tf > t_exit + 6 and flow_log[-1] < 25):
                 break
         if tf > 150:                      # garde-fou absolu
             break
