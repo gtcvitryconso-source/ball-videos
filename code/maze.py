@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """
-Jeu « maze » : de l'eau coule d'un réservoir dans un labyrinthe à couloirs arrondis,
-jusqu'à l'unique sortie (≈ 60 s), puis se vide.
+Jeu « maze » : de l'eau coule d'un réservoir dans un labyrinthe circulaire,
+jusqu'à l'unique sortie, puis se vide (vidéo ≈ 60 s, 30 i/s).
 
 Le fluide est une simulation de particules (SPH, relaxation double densité de Clavet
 et al. 2005) : gravité, inertie, éclaboussures et pression. Comme la source est en haut,
@@ -21,7 +21,7 @@ import wave
 from PIL import ImageFont
 
 # helpers autonomes (pas besoin d'OpenGL pour ce jeu)
-W, H, FPS, SR = 1080, 1920, 60, 44100
+W, H, FPS, SR = 1080, 1920, 30, 44100
 _HERE = os.path.dirname(os.path.abspath(__file__))
 def _font(sys_path, name):
     return sys_path if os.path.exists(sys_path) else os.path.join(_HERE, "fonts", name)
@@ -83,39 +83,68 @@ class Audio:
 FS = 2                      # taille d'une case de la grille fine (px)
 GW, GH = W // FS, H // FS
 WALL = 14                   # épaisseur des murs (px)
-# ------------------------------------------------------------------ géométrie : couloirs arrondis
+# ------------------------------------------------------------------ géométrie : labyrinthe circulaire
 class Layout:
-    NC, NR, C = 8, 10, 96          # grille du labyrinthe (pas de 96 px)
-    CW = 50                        # largeur d'un couloir (px)
-    X0 = (W - NC * C) // 2
-    Y0 = 430
-    Y1 = Y0 + NR * C
-    X1 = X0 + NC * C
+    CX, CY = W // 2, 880
+    RINGS, R0, DR = 7, 60, 54      # anneaux concentriques
+    CW = 36                        # largeur d'un couloir (px)
+    RMAX = R0 + (RINGS - 1) * DR
+    Y0 = CY - RMAX - 30
+    Y1 = CY + RMAX + 30
     tank = (W // 2 - 150, 250, W // 2 + 150, 360)     # intérieur du réservoir
-    pool = (X0, Y1 + 50, X1, Y1 + 160)
+    pool = (170, 1380, 910, 1490)
     drain_w = 44
 
-    def P(self, i, j):
-        return (self.X0 + i * self.C + self.C / 2, self.Y0 + j * self.C + self.C / 2)
+    def nsec(self, r):
+        return max(6, int(2 * math.pi * (self.R0 + r * self.DR) / 70))
+
+    def ang(self, r, k):
+        return 2 * math.pi * k / self.nsec(r) - math.pi / 2
+
+    def P(self, r, k):
+        rad = self.R0 + r * self.DR; a = self.ang(r, k)
+        return (self.CX + rad * math.cos(a), self.CY + rad * math.sin(a))
 
 
 def make_corridors(rng, L):
-    """Labyrinthe parfait (DFS) + quelques boucles ; sortie en bas, loin de l'entrée."""
-    start = (L.NC // 2, 0)
+    """Labyrinthe circulaire parfait (DFS sur anneaux + rayons) + quelques boucles.
+    Entrée en haut de l'anneau extérieur, sortie en bas de l'anneau extérieur."""
+    adj = {}
+    for r in range(L.RINGS):
+        n = L.nsec(r)
+        for k in range(n):
+            adj.setdefault((r, k), [])
+            v = (r, (k + 1) % n); adj[(r, k)].append(v); adj.setdefault(v, []).append((r, k))
+            if r + 1 < L.RINGS:
+                w = (r + 1, int(round(k * L.nsec(r + 1) / n)) % L.nsec(r + 1))
+                adj[(r, k)].append(w); adj.setdefault(w, []).append((r, k))
+    start = (L.RINGS - 1, 0)
     seen = {start}; stack = [start]; links = []; depth = {start: 0}
     while stack:
-        i, j = stack[-1]
-        nb = [(i + a, j + b) for a, b in ((1, 0), (-1, 0), (0, 1), (0, -1))
-              if 0 <= i + a < L.NC and 0 <= j + b < L.NR and (i + a, j + b) not in seen]
+        u = stack[-1]
+        nb = [v for v in adj[u] if v not in seen]
         if not nb:
             stack.pop(); continue
-        n = rng.choice(nb); seen.add(n); stack.append(n); links.append(((i, j), n)); depth[n] = depth[(i, j)] + 1
-    for _ in range(5):
-        i, j = rng.randrange(L.NC - 1), rng.randrange(L.NR)
-        links.append(((i, j), (i + 1, j)))
-    bottom = [(i, L.NR - 1) for i in range(1, L.NC - 1)]
-    exit_cell = max(bottom, key=lambda n: (depth[n] + rng.uniform(0, 6)))
+        v = rng.choice(nb); seen.add(v); stack.append(v); links.append((u, v)); depth[v] = depth[u] + 1
+    for u in adj:
+        for v in adj[u]:
+            if u < v and rng.random() < 0.03:
+                links.append((u, v))
+    n = L.nsec(L.RINGS - 1)
+    bottom = [(L.RINGS - 1, k) for k in range(n) if abs(k - n / 2) <= n * 0.12]
+    exit_cell = max(bottom, key=lambda u: depth[u] + rng.uniform(0, 4))
     return dict(start=start, links=links, exit=exit_cell)
+
+
+def link_points(L, u, v):
+    if u[0] == v[0]:                       # arc sur un anneau
+        r = u[0]; rad = L.R0 + r * L.DR
+        a1, a2 = L.ang(*u), L.ang(*v)
+        if abs(a2 - a1) > math.pi:
+            a2 += 2 * math.pi if a2 < a1 else -2 * math.pi
+        m = max(3, int(abs(a2 - a1) * rad / 10))
+        return [(L.CX + rad * math.cos(a1 + (a2 - a1) * t / m), L.CY + rad * math.sin(a1 + (a2 - a1) * t / m)) for t in range(m + 1)]
+    return [L.P(*u), L.P(*v)]              # rayon entre deux anneaux
 
 
 def draw_geometry(L, M, ss=2):
@@ -132,7 +161,9 @@ def draw_geometry(L, M, ss=2):
         d.line([S_(a), S_(b)], fill=255, width=int(w)); dot(a, w); dot(b, w)
 
     for a, b in M["links"]:
-        line(L.P(*a), L.P(*b))
+        pts = link_points(L, a, b)
+        for q1, q2 in zip(pts[:-1], pts[1:]):
+            line(q1, q2)
     # réservoir + tuyau d'arrivée
     tx1, ty1, tx2, ty2 = L.tank
     entry_x, ey = L.P(*M["start"])
@@ -189,7 +220,7 @@ class Fluid:
     """Relaxation double densité (Clavet 2005), unités : px et pas de temps."""
     h = 18.0
     k, kn = 0.12, 0.25
-    sub = 6                      # sous-pas par image (360 pas/s)
+    sub = 360 // FPS             # sous-pas par image (360 pas/s)
 
     def __init__(self, floor, pipe, rate, drain_y, g=1500.0):
         from scipy.spatial import cKDTree
@@ -306,11 +337,11 @@ def build_static(wall):
 
 def make_cfg(seed):
     rng = random.Random(seed * 7919 + 17)
-    return dict(seed=seed, target=rng.uniform(55.0, 62.0))
+    return dict(seed=seed, target=rng.uniform(46.0, 50.0))
 
 
 def solve(seed):
-    """Choisit un labyrinthe où l'eau doit remplir ~50-65 % des couloirs avant de sortir."""
+    """Choisit un labyrinthe où l'eau doit remplir ~45-65 % des couloirs avant de sortir."""
     cfg = make_cfg(seed)
     L = Layout()
     best = None
@@ -331,14 +362,17 @@ CHORDS = [[220.0, 261.63, 329.63, 392.0], [174.61, 220.0, 261.63, 329.63],
           [130.81, 261.63, 329.63, 392.0], [196.0, 246.94, 293.66, 392.0]]
 
 
-def generate(seed, out_path):
+def generate(seed, out_path, fast=False):
+    """fast=True : aperçu rapide en 540x960 (même physique, rendu 4x moins cher)."""
+    R = 2 if fast else 1
+    OW, OH = W // R, H // R
     np.random.seed(seed)
     cfg, L, M, wall, floor, entry_x, exit_x, pw, vol, frac = solve(seed)
     bg, wa, wcol = build_static(wall)
     tx1, ty1, tx2, ty2 = L.tank
     pipe = (entry_x - pw / 2 + 4, entry_x + pw / 2 - 4, ty2 + 10)
     s_ = Fluid.h / 2.4
-    n_need = vol / (s_ * s_ * 0.866) * 2.1   # mesuré : il faut ~2x le volume hydrostatique
+    n_need = vol / (s_ * s_ * 0.866) * 3.0   # mesuré : il faut ~3x le volume hydrostatique
     fl = Fluid(floor, pipe, rate=n_need / cfg["target"], drain_y=L.pool[3] + 40)
     base_rate = fl.rate
     t0 = 1.0
@@ -347,25 +381,27 @@ def generate(seed, out_path):
 
     title = text_layer([("Watch The Water", F(FONT_BOLD, 70), TXT, 70),
                         ("Find Its Way Out", F(FONT_BOLD, 70), (110, 190, 250), 148)])
-    yy, xx = np.mgrid[y_lo:y_hi, 0:W].astype("f4")
+    title = (title[0][::R, ::R], title[1][::R, ::R])
+    yy, xx = np.mgrid[y_lo:y_hi:R, 0:W:R].astype("f4")
     tank_in = ((xx > tx1 + WALL / 2) & (xx < tx2 - WALL / 2) & (yy < ty2 - WALL / 2) & (yy > ty1 - 20)).astype("f4")
-    flo = floor[y_lo:y_hi]
-    bgc, wac, wcc = bg[y_lo:y_hi], wa[y_lo:y_hi], wcol[y_lo:y_hi]
+    flo = floor[y_lo:y_hi:R, ::R]
+    bgc, wac, wcc = bg[y_lo:y_hi:R, ::R], wa[y_lo:y_hi:R, ::R], wcol[y_lo:y_hi:R, ::R]
     # couleurs : basse pression = bleu clair, haute pression = bleu profond / indigo
     lowp = np.array([0.20, 0.64, 1.0], "f4"); highp = np.array([0.03, 0.17, 0.62], "f4")
     light = np.array([0.75, 0.93, 1.0], "f4")
     P_REF = 0.45
-    full_bg = (np.clip(bg * (1 - wa) + wcol * wa, 0, 1) * 255).astype(np.uint8)
+    full_bg = (np.clip(bg * (1 - wa) + wcol * wa, 0, 1) * 255).astype(np.uint8)[::R, ::R]
 
     tmp = tempfile.mkdtemp()
     vid, wav = os.path.join(tmp, "v.mp4"), os.path.join(tmp, "a.wav")
     p = subprocess.Popen(["ffmpeg", "-y", "-loglevel", "error", "-f", "rawvideo", "-pix_fmt", "rgb24",
-                          "-s", f"{W}x{H}", "-r", str(FPS), "-i", "-", "-c:v", "libx264", "-preset", "veryfast",
+                          "-s", f"{OW}x{OH}", "-r", str(FPS), "-i", "-", "-c:v", "libx264", "-preset", "veryfast",
                           "-crf", "20", "-pix_fmt", "yuv420p", vid], stdin=subprocess.PIPE)
     HS = 2
     gw, gh = W // HS, H // HS
     ys, ye = y_lo // HS, y_hi // HS
-    up = lambda a: np.array(Image.fromarray(a).resize((W, (ye - ys) * HS), Image.BILINEAR))[:y_hi - y_lo]
+    nrow = yy.shape[0]
+    up = lambda a: np.array(Image.fromarray(a).resize((OW, (ye - ys) * HS // R), Image.BILINEAR))[:nrow]
     t_exit = None; f = 0; flow_log = []
     while True:
         t = f / FPS
@@ -399,7 +435,7 @@ def generate(seed, out_path):
             A = smooth(0.30 * rest, 0.55 * rest, D_) * smooth(0.0, 0.5, flo + 0.15)
             rim = smooth(0.85, 0.35, D_ / rest)
         else:
-            A = np.zeros((y_hi - y_lo, W), "f4"); S_ = P_ = rim = A
+            A = np.zeros(yy.shape, "f4"); S_ = P_ = rim = A
         if fl.emitting:
             lvl = ty1 + (ty2 - ty1) * (0.06 + 0.8 * min(fl.emitted / max(n_need * 1.6, 1), 1))
         At = tank_in * smooth(lvl - 1.5, lvl + 1.5, yy)
@@ -414,13 +450,13 @@ def generate(seed, out_path):
         A = np.maximum(A, At)
         reg = bgc * (1 - A[..., None]) + col * A[..., None]
         reg = reg * (1 - wac) + wcc * wac
-        frame[y_lo:y_hi] = (np.clip(reg, 0, 1) * 255).astype(np.uint8)
-        blend(frame, title, 50, 250)
+        frame[y_lo // R:y_lo // R + nrow] = (np.clip(reg, 0, 1) * 255).astype(np.uint8)
+        blend(frame, title, 50 // R, 250 // R)
         p.stdin.write(frame.tobytes())
         f += 1
         if t_exit is not None:
             inside = ((x[:, 1] > L.Y0) & (x[:, 1] < L.Y1)).sum() if len(x) else 0
-            if tf > t_exit + 14 or (tf > t_exit + 6 and flow_log[-1] < 25):
+            if tf > t_exit + 9 or (tf > t_exit + 6 and flow_log[-1] < 25):
                 break
         if tf > 150:                      # garde-fou absolu
             break
@@ -492,5 +528,6 @@ if __name__ == "__main__":
     ap.add_argument("--seed", type=int, default=1)
     ap.add_argument("--out", default="maze.mp4")
     ap.add_argument("--preview", action="store_true")
+    ap.add_argument("--fast", action="store_true", help="aperçu rapide 540x960")
     a = ap.parse_args()
-    print(preview(a.seed, a.out) if a.preview else generate(a.seed, a.out))
+    print(preview(a.seed, a.out) if a.preview else generate(a.seed, a.out, a.fast))
