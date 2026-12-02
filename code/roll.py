@@ -176,7 +176,6 @@ def generate(seed, out_path, model="house", fast=False):
         if T_REVEAL - 0.2 < t < T_REVEAL + 0.1:
             continue
         A.tone(t, 55, 0.35, 0.55, 14, harm=0.1)
-        A.noise(t + beat / 2, 0.06, 0.10, 60, seed=b)
         if b % 2 == 0:
             A.tone(t, bass[(b // 4) % 4], beat * 1.8, 0.16, 2.2, harm=0.4, attack=0.02)
     for j in range(N0, N):

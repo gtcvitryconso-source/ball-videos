@@ -4,6 +4,9 @@ Dossier des nouvelles créations (les jeux de simulation restent dans `code/`)
 
 - `edu/` : vidéos éducatives (fusée Falcon 9, Artemis II) — planning dans `edu/PLANNING.md`.
 
+## Règle son
+Jamais de « tic tic tic » à fréquence constante dans les vidéos (voir `CLAUDE.md` à la racine).
+
 ## Compte rendu au 2 décembre 2026
 
 ### Mise en place (30 nov.)

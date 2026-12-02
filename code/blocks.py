@@ -507,7 +507,6 @@ def generate(seed, out_path, model=None, fast=False):
         if t > T_REVEAL - 0.15 and t < T_REVEAL + 0.1:
             continue
         A.tone(t, 55, 0.35, 0.55, 14, harm=0.1)                     # kick
-        A.noise(t + beat / 2, 0.06, 0.10, 60, seed=i)                 # charleston
         if i % 2 == 0:
             A.tone(t, bass[(i // 4) % 4], beat * 1.8, 0.16, 2.2, harm=0.4, attack=0.02)
     for i in range(N):

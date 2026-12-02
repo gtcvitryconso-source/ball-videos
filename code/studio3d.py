@@ -841,8 +841,11 @@ def run_cups(cfg, rr, sink):
             au.noise(t, ev[2] * 0.9, 0.25, 6, lp=40, seed=int(t * 1e3))
             au.tone(t + ev[2] * 0.9, 220, 0.15, 0.25, 25)
         elif kind == "q":
-            for k in range(int(cfg["think"])):
-                au.tone(t_q + 0.0 + k + (cfg["think"] - int(cfg["think"])), 880, 0.12, 0.3, 25)
+            # pas de bips réguliers (règle : jamais de « tic tic » à fréquence constante) -> montée douce
+            Lq = cfg["think"]; tt = np.arange(int(Lq * SR)) / SR
+            sw = np.sin(2 * np.pi * np.cumsum(300 + 400 * tt / Lq) / SR) * (tt / Lq) ** 2 * 0.12
+            st = int(t_q * SR); e = min(len(sw), len(au.buf) - st)
+            if e > 0: au.buf[st:st + e] += sw[:e].astype("f4")
         elif kind == "reveal":
             for k, f in enumerate([523.25, 659.25, 783.99, 1046.5]):
                 au.tone(t + 0.05 * k, f, 1.4, 0.25, 3)
