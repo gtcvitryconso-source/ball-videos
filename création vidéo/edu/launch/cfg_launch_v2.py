@@ -1,0 +1,60 @@
+L = "/home/claude/edu/launch/"; N = "/home/claude/edu/nasa/"
+SEGS = [
+    (0.0, 4.1, L + "pad.mp4", 84.0, 1.0, 0.42, 1.00, 1.08),
+    (4.1, 8.5, L + "osb.mp4", 10.0, 1.0, 0.50, 1.25, 1.00),
+    (8.5, 11.4, L + "osb.mp4", 12.0, 1.0, 0.50, 1.40, 1.30),
+    (11.4, 15.3, L + "slowmo.mp4", 12.0, 1.0, 0.55, 1.10, 1.00),
+    (15.3, 18.6, L + "slowmo.mp4", 47.0, 1.0, 0.55, 1.00, 1.08),
+    (18.6, 21.1, L + "osb.mp4", 52.0, 1.0, 0.50, 1.10, 1.00),
+    (21.1, 25.1, L + "low.mp4", 64.0, 1.0, 0.50, 1.00, 1.08),
+    (25.1, 29.0, L + "slowmo.mp4", 30.0, 1.0, 0.55, 1.00, 1.10),
+    (29.0, 31.9, L + "orion_liftoff.mp4", 10.0, 1.0, 0.55, 1.00, 1.05),
+    (31.9, 33.7, L + "orion_liftoff.mp4", 22.0, 1.0, 0.55, 1.00, 1.08),
+    (33.7, 36.9, L + "osb.mp4", 2.0, 1.0, 0.50, 1.60, 1.50, 0.50),
+    (36.9, 39.3, L + "slowmo.mp4", 4.0, 1.0, 0.55, 1.20, 1.10),
+    (39.3, 45.0, L + "slowmo.mp4", 8.0, 1.0, 0.55, 1.50, 1.30, 0.45),
+    (45.0, 48.3, L + "osb.mp4", 6.0, 1.0, 0.50, 1.80, 1.60, 0.45),
+    (48.3, 53.5, L + "osb.mp4", 0.5, 1.0, 0.50, 2.20, 1.90, 0.50),
+    (53.5, 56.3, L + "slowmo.mp4", 20.0, 1.0, 0.55, 1.00, 1.08),
+    (56.3, 59.9, L + "high.mp4", 60.0, 1.0, 0.50, 1.00, 1.08),
+    (59.9, 62.9, L + "osb.mp4", 360.0, 1.0, 0.45, 1.00, 1.10),
+    (62.9, 65.3, L + "osb.mp4", 366.7, 1.0, 0.25, 1.25, 1.30, 0.95),
+    (65.3, 67.5, L + "osb.mp4", 369.0, 1.0, 0.30, 1.30, 1.35, 0.95),
+    (67.5, 70.4, L + "osb.mp4", 330.0, 1.0, 0.45, 1.00, 1.10),
+    (70.4, 73.8, L + "slowmo.mp4", 85.0, 1.0, 0.55, 1.00, 1.06),
+    (73.8, 78.1, L + "osb.mp4", 14.0, 1.0, 0.50, 2.20, 2.00, 0.12),
+    (78.1, 79.7, L + "orion_liftoff.mp4", 30.0, 1.0, 0.55, 1.00, 1.05),
+    (79.7, 82.2, L + "slowmo.mp4", 100.0, 1.0, 0.55, 1.00, 1.06),
+    (82.2, 85.0, L + "las.mp4", 7.6, 1.0, 0.62, 1.00, 1.08),
+    (85.0, 88.7, L + "high.mp4", 40.0, 1.0, 0.50, 1.15, 1.00),
+    (88.7, 92.4, L + "coresep.mp4", 0.0, 1.0, 0.62, 1.00, 1.08),
+    (92.4, 98.0, L + "coresep.mp4", 120.0, 1.5, 0.62, 1.00, 1.10),
+    (98.0, 102.4, N + "goodnight.mp4", 26.0, 1.0, 0.50, 1.00, 1.08),
+    (102.4, 108.4, N + "goodnight.mp4", 40.0, 1.0, 0.50, 1.00, 1.10),
+]
+HOOK = ["Comment décolle", "une fusée lunaire ?"]
+TITLES = [["2 600 tonnes", "à soulever"], ["Un carburant", "trop encombrant"], ["Des boosters", "devenus inutiles"],
+          ["Et si tout", "explosait ?"], ["Un étage", "qui se vide"]]
+END_P = lambda words, find: find("Prochain")
+def PILLS(find, P):
+    return [(find("quatre-vingt-dix-huit"), P[0], [("Hauteur", False), ("98 m", True)]),
+            (find("deux", P[0]), find("Pour"), [("Masse", False), ("2 600 t", True)]),
+            (find("pousser"), find("Celle-ci"), [("Il faut", False), ("poussée > poids", True)]),
+            (find("fois", find("Celle-ci")), find("Les", P[0]), [("Poussée", False), ("≈ 1,5 × son poids", True)]),
+            (find("trois", P[0]), find("mais", P[0]), [("Boosters", False), ("¾ de la poussée", True)]),
+            (find("poudre"), find("Alors", P[0]), [("Booster à poudre :", False), ("impossible à éteindre", True)]),
+            (find("six", find("liquides")), find("L'ordinateur"), [("T−6 s", True), ("4 moteurs liquides", False)]),
+            (find("allume", find("seulement")), P[1], [("T−0", True), ("les boosters", False)]),
+            (find("moins"), find("et", P[1]), [("Hydrogène liquide", False), ("−253 °C", True)]),
+            (find("huit", P[1]), find("Mais", P[1]), [("Volume", False), ("÷ 850", True)]),
+            (find("mousse"), find("Et", P[1]), [("Mousse isolante", True), ("→ couleur orange", False)]),
+            (find("Après", P[2]), find("Seize"), [("Séparation", False), ("≈ 2 min", True)]),
+            (find("Seize"), find("Plus", P[2]), [("16", True), ("moteurs de séparation", False)]),
+            (find("tour", P[3]), find("Après", P[3]), [("Tour de", False), ("sauvetage", True)]),
+            (find("Après", P[3]), P[4], [("Largage", False), ("≈ 3 min", True)]),
+            (find("Après", P[4]), find("Un", P[4]), [("Fin de l'étage principal", False), ("≈ 8 min", True)]),
+            (find("seul"), find("C'est"), [("Étage supérieur :", False), ("1 moteur", True)]),
+            (find("Abonne-toi"), 999, [("Abonne-toi", True)])]
+CTA = lambda find: (find("Prochain"), "Prochain épisode")
+FIRE = (25.1, 33.7)
+IMPACTS = [26.1, 32.0]
