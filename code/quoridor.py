@@ -385,30 +385,60 @@ class Painter:
 
 
 # ------------------------------------------------------------------ audio
-def make_audio(dur, events, seed):
+def make_audio(dur, events, seed, tension=None):
     n = int(dur * SR); buf = np.zeros(n + SR * 2, "f4")
     t = np.arange(len(buf)) / SR
-    # fond sonore : nappe douce + pulsation légère
-    chords = [[220.0, 261.63, 329.63], [174.61, 220.0, 261.63], [196.0, 246.94, 293.66], [164.81, 196.0, 246.94]]
-    ct = 0.0; ci = 0
-    while ct < dur:
-        for f in chords[ci % 4]:
-            L = int(4.4 * SR); st = int(ct * SR); ts = np.arange(L) / SR
-            env = np.minimum(1, ts / 0.8) * np.minimum(1, np.maximum(0, (4.4 - ts) / 1.2))
-            w = (np.sin(2 * np.pi * f * ts) + 0.4 * np.sin(2 * np.pi * f * 2.003 * ts)) * env * 0.035
-            e = min(L, len(buf) - st); buf[st:st + e] += w[:e]
-        ct += 4.0; ci += 1
     rng = np.random.default_rng(seed)
-    beat = 0.5
-    for k in range(int(dur / beat)):
-        st = int(k * beat * SR); L = int(0.12 * SR); ts = np.arange(L) / SR
-        if k % 2 == 0:   # kick doux
-            w = np.sin(2 * np.pi * (60 + 60 * np.exp(-ts * 30)) * ts) * np.exp(-ts * 22) * 0.10
-        else:            # charleston feutré
-            w = rng.normal(0, 1, L) * np.exp(-ts * 70) * 0.015
+    # courbe de tension 0..1 (proximité de l'arrivée la plus proche), lissée
+    if tension:
+        tk = np.array([x[0] for x in tension]); tv = np.array([x[1] for x in tension])
+        T = np.interp(t, tk, tv)
+    else:
+        T = np.clip(t / max(dur, 1), 0, 1)
+    a_ = 1 - np.exp(-1 / (1.5 * SR)); T = np.array(T, "f8")
+    from scipy.signal import lfilter
+    T = lfilter([a_], [1, -(1 - a_)], T)
+    # 1) drone grave mineur, dissonance (seconde mineure) qui grandit avec la tension
+    for f, g in ((73.42, 1.0), (110.0, 0.6), (77.78, 0.0)):   # Ré, La, Mib
+        amp = 0.05 * (g + (1 - g) * T if g < 1 else 1) if f != 77.78 else 0.045 * T ** 1.5
+        w = np.sin(2 * np.pi * f * t) + 0.5 * np.sin(2 * np.pi * 2 * f * t + 0.3) + 0.25 * np.sin(2 * np.pi * 3 * f * t)
+        buf += (w * amp * (0.8 + 0.2 * np.sin(2 * np.pi * 0.13 * t))).astype("f4")
+    # 2) tic-tac d'horloge qui accélère avec la tension
+    rate = 2.0 + 3.0 * T          # 2 à 5 tics / seconde
+    ph = np.cumsum(rate) / SR
+    ticks = np.nonzero(np.diff(np.floor(ph)) > 0)[0]
+    for i, st in enumerate(ticks):
+        if st / SR > dur: break
+        L = int(0.04 * SR); ts = np.arange(L) / SR
+        f = 2400 if i % 2 == 0 else 1800
+        w = (np.sin(2 * np.pi * f * ts) + rng.normal(0, 0.6, L)) * np.exp(-ts * 160) * 0.06
         e = min(L, len(buf) - st); buf[st:st + e] += w[:e]
+    # 3) basse pulsée en croches (Ré Ré Ré Mib), volume et densité montent avec la tension
+    step = 0.25; notes = [36.71, 36.71, 36.71, 38.89, 36.71, 36.71, 43.65, 38.89]
+    for k in range(int(dur / step)):
+        st = int(k * step * SR); Tk = T[min(st, len(T) - 1)]
+        if Tk < 0.25 and k % 2: continue
+        f = notes[k % 8] * 2; L = int(0.22 * SR); ts = np.arange(L) / SR
+        saw = 2 * ((f * ts) % 1) - 1
+        saw = np.convolve(saw, np.ones(18) / 18, "same")
+        w = saw * np.exp(-ts * 9) * (0.08 + 0.12 * Tk)
+        if k % 4 == 0:  # coup sourd sur le temps
+            w = w + np.sin(2 * np.pi * (50 + 70 * np.exp(-ts * 35)) * ts) * np.exp(-ts * 16) * (0.10 + 0.10 * Tk)
+        e = min(L, len(buf) - st); buf[st:st + e] += w[:e]
+    # 4) trémolo de cordes aigu + souffle montant dans le dernier tiers de tension
+    hi = np.clip((T - 0.55) / 0.45, 0, 1)
+    trem = 0.5 + 0.5 * np.sin(2 * np.pi * 12 * t)
+    for f in (587.33, 622.25):
+        buf += (np.sin(2 * np.pi * f * t + 0.4 * np.sin(2 * np.pi * 5 * t)) * trem * hi * 0.022).astype("f4")
+    nz = rng.normal(0, 1, len(buf)); nz = nz - np.convolve(nz, np.ones(6) / 6, "same")
+    buf += (nz * hi ** 2 * 0.02).astype("f4")
+    # silence net juste avant la victoire (coupure dramatique)
+    tw = [x[0] for x in events if x[1] == "win"]
+    if tw:
+        cut = (t > tw[0] - 0.12)
+        buf[cut] *= np.clip((t[cut] - tw[0] - 1.2) / 0.8, 0, 1).astype("f4")
     # bruitages
-    scale = [261.63, 293.66, 329.63, 392.0, 440.0, 523.25, 587.33, 659.25, 783.99, 880.0]
+    scale = [293.66, 311.13, 349.23, 392.0, 415.3, 466.16, 523.25, 587.33, 622.25, 698.46]
     for (tt, kind, p, prog) in events:
         st = int(tt * SR)
         if kind == "move":
@@ -435,12 +465,14 @@ def make_audio(dur, events, seed):
             L = int(0.25 * SR); ts = np.arange(L) / SR
             nz = rng.normal(0, 1, L)
             nz = nz - np.convolve(nz, np.ones(4) / 4, "same")
-            w = nz * np.exp(-ts * 55) * 0.5 + np.sin(2 * np.pi * 140 * ts) * np.exp(-ts * 18) * 0.45
+            w = nz * np.exp(-ts * 55) * 0.5 + np.sin(2 * np.pi * (70 + 90 * np.exp(-ts * 30)) * ts) * np.exp(-ts * 12) * 0.6
         else:                  # victoire
             L = int(2.0 * SR); ts = np.arange(L) / SR; w = np.zeros(L)
-            for k, f in enumerate([523.25, 659.25, 783.99, 1046.5]):
-                o = int(k * 0.09 * SR)
-                w[o:] += np.sin(2 * np.pi * f * ts[:L - o]) * np.exp(-ts[:L - o] * 2.2) * 0.22
+            w += np.sin(2 * np.pi * (45 + 80 * np.exp(-ts * 20)) * ts) * np.exp(-ts * 5) * 0.7
+            w += rng.normal(0, 1, L) * np.exp(-ts * 12) * 0.15
+            for k, f in enumerate([293.66, 369.99, 440.0, 587.33, 739.99]):
+                o = int(k * 0.06 * SR)
+                w[o:] += np.sin(2 * np.pi * f * ts[:L - o]) * np.exp(-ts[:L - o] * 1.6) * 0.18
         e = min(len(w), len(buf) - st)
         if e > 0: buf[st:st + e] += w[:e]
     out = buf[:n]; out = np.tanh(out / (np.max(np.abs(out)) or 1) * 1.2) * 0.85
@@ -519,7 +551,9 @@ def generate(seed, out_path, fast=False, length=60.0):
             banner = (f"{NAMES[win]} ESCAPES!", RED if win == 0 else BLUE, a)
         pr.stdin.write(np.asarray(P.frame(st, t, banner=banner)).tobytes())
     pr.stdin.close(); pr.wait()
-    audio = make_audio(total, events, seed)
+    tension = [(0.0, 0.0)] + [(e["t"], float(np.clip((7 - min(s[2], s[3])) / 6, 0, 1)))
+                              for e, s in zip(log, states[1:])] + [(total, 0.0)]
+    audio = make_audio(total, events, seed, tension)
     with wave.open(wav, "wb") as w:
         w.setnchannels(1); w.setsampwidth(2); w.setframerate(SR)
         w.writeframes((audio * 32767).astype(np.int16).tobytes())
