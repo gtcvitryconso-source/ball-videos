@@ -403,16 +403,6 @@ def make_audio(dur, events, seed, tension=None):
         amp = 0.05 * (g + (1 - g) * T if g < 1 else 1) if f != 77.78 else 0.045 * T ** 1.5
         w = np.sin(2 * np.pi * f * t) + 0.5 * np.sin(2 * np.pi * 2 * f * t + 0.3) + 0.25 * np.sin(2 * np.pi * 3 * f * t)
         buf += (w * amp * (0.8 + 0.2 * np.sin(2 * np.pi * 0.13 * t))).astype("f4")
-    # 2) tic-tac d'horloge qui accélère avec la tension
-    rate = 2.0 + 3.0 * T          # 2 à 5 tics / seconde
-    ph = np.cumsum(rate) / SR
-    ticks = np.nonzero(np.diff(np.floor(ph)) > 0)[0]
-    for i, st in enumerate(ticks):
-        if st / SR > dur: break
-        L = int(0.04 * SR); ts = np.arange(L) / SR
-        f = 2400 if i % 2 == 0 else 1800
-        w = (np.sin(2 * np.pi * f * ts) + rng.normal(0, 0.6, L)) * np.exp(-ts * 160) * 0.06
-        e = min(L, len(buf) - st); buf[st:st + e] += w[:e]
     # 3) basse pulsée en croches (Ré Ré Ré Mib), volume et densité montent avec la tension
     step = 0.25; notes = [36.71, 36.71, 36.71, 38.89, 36.71, 36.71, 43.65, 38.89]
     for k in range(int(dur / step)):
@@ -475,7 +465,10 @@ def make_audio(dur, events, seed, tension=None):
                 w[o:] += np.sin(2 * np.pi * f * ts[:L - o]) * np.exp(-ts[:L - o] * 1.6) * 0.18
         e = min(len(w), len(buf) - st)
         if e > 0: buf[st:st + e] += w[:e]
-    out = buf[:n]; out = np.tanh(out / (np.max(np.abs(out)) or 1) * 1.2) * 0.85
+    out = buf[:n]
+    # niveau téléphone : RMS visé ~ -16 dBFS, crêtes adoucies
+    rms = float(np.sqrt(np.mean(out ** 2))) or 1.0
+    out = np.tanh(out * (0.16 / rms)) * 0.95
     return out
 
 

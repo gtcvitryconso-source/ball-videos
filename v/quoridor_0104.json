@@ -1,0 +1,13 @@
+{
+  "game": "quoridor",
+  "seed": 104,
+  "game_seed": 104052,
+  "result": "gold",
+  "colors": [
+    "GOLD",
+    "VIOLET"
+  ],
+  "moves": 72,
+  "walls": 16,
+  "duration": 49.7
+}
