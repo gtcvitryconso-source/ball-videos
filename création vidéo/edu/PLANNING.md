@@ -5,7 +5,7 @@
 | 1 | Comment décolle une fusée lunaire ? | videos/ep1_decollage.mp4 | 108 s |
 | 2 | 4 jours dans une capsule (voyage aller) | videos/ep2_voyage.mp4 | 111 s |
 | 3 | Faire le tour de la Lune | videos/ep3_tour_de_la_lune.mp4 | 84 s |
-| 4 | Comment revient-on de la Lune ? | videos/ep4_retour.mp4 | 62 s |
+| 4 | Comment revient-on de la Lune ? | videos/ep4_retour.mp4 | 110 s |
 
 Publication : à la main depuis TikTok (pas Buffer), 1 épisode tous les 2 jours à 19 h 30 — ép. 1 jeu. 3 déc., ép. 2 sam. 5 déc., ép. 3 lun. 7 déc., ép. 4 mer. 9 déc.
 

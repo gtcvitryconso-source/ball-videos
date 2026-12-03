@@ -111,8 +111,8 @@ def main(voice, words_path, out, cfg_path=None):
     au = Audio(end)
     au.tone(0.0, 55.0, end, 0.05, 0.0, 0.3); au.tone(0.0, 82.4, end, 0.03, 0.0, 0.2)
     fire = cfg.get("FIRE", (4.6, 12.3))
-    for x in range(int(fire[0] * 10), int(fire[1] * 10)):
-        au.noise(x / 10, 0.12, 0.05, 0.0, lp=50, seed=x)
+    if fire[1] > fire[0]:  # grondement continu (pas de pulsation régulière)
+        au.noise(fire[0], fire[1] - fire[0], 0.05, 0.0, lp=50, seed=1)
     for seg in SEGS[1:]:
         au.noise(seg[0] - 0.2, 0.5, 0.08, 5.0, lp=25, seed=int(seg[0] * 10))
     for x in (cfg.get("IMPACTS", []) if cfg else [k_to - 0.05]):
