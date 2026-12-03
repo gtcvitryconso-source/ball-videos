@@ -113,14 +113,13 @@ def main(voice, words_path, out, cfg_path=None):
     fire = cfg.get("FIRE", (4.6, 12.3))
     if fire[1] > fire[0]:  # grondement continu (pas de pulsation régulière)
         au.noise(fire[0], fire[1] - fire[0], 0.05, 0.0, lp=50, seed=1)
-    for seg in SEGS[1:]:
-        au.noise(seg[0] - 0.2, 0.5, 0.08, 5.0, lp=25, seed=int(seg[0] * 10))
+    # (pas de « whoosh » aux changements de plan : demande utilisateur 3 déc. 2026)
     for x in (cfg.get("IMPACTS", []) if cfg else [k_to - 0.05]):
         au.noise(x, 1.4, 0.22, 2.5, lp=35, seed=11)
     sfx = os.path.join(tmp, "sfx.wav"); buf = au.buf; pk = np.max(np.abs(buf)) or 1
     with wave.open(sfx, "wb") as w:
         w.setnchannels(1); w.setsampwidth(2); w.setframerate(SR)
-        w.writeframes((np.tanh(buf / pk) * 0.28 * 32767).astype(np.int16).tobytes())
+        w.writeframes((np.tanh(buf * 1.1) * 32767).astype(np.int16).tobytes())
     subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-i", vid, "-i", voice, "-i", sfx, "-filter_complex",
                     "[1:a]apad[v];[v][2:a]amix=inputs=2:duration=longest:normalize=0,alimiter=limit=0.95[a]",
                     "-map", "0:v", "-map", "[a]", "-c:v", "copy", "-c:a", "aac", "-b:a", "160k", "-shortest", out], check=True)
