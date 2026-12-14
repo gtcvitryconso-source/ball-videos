@@ -2,6 +2,8 @@
 
 Usage : python3 code/daily.py            -> rend 1 vidéo, met à jour state.json, affiche un JSON
         python3 code/daily.py --game quoridor -> rend une vidéo de ce jeu sans avancer la rotation (stock)
+        python3 code/daily.py --game voxel xmas -> rend la scène voxel « xmas » (code/voxel/scenes.py ;
+            scènes : xmas volcano car heli windmill balloon castle plane robot), hors rotation
 Le JSON affiché contient : file (chemin dans le dépôt), url (lien raw), caption, game, result.
 La programmation dans Buffer est faite ensuite par Claude (connecteur Buffer).
 """
@@ -22,7 +24,8 @@ TAGS = {"grow": "#satisfying #physics #simulation #oddlysatisfying #bouncingball
         "cups": "#cupgame #findtheball #satisfying #brainteaser #eyetest #fyp",
         "strings": "#satisfying #physics #simulation #marblerace #oddlysatisfying #fyp",
         "maze": "#satisfying #oddlysatisfying #water #maze #physics #simulation #relaxing #fyp",
-        "quoridor": "#quoridor #boardgame #strategy #simulation #satisfying #fyp"}
+        "quoridor": "#quoridor #boardgame #strategy #simulation #satisfying #fyp",
+        "voxel": "#satisfying #oddlysatisfying #voxel #3d #guess #asmr #fyp"}
 CAPTIONS = {
     "grow": ["It grows with every bounce… will it make it out in time? 🫧",
              "Every bounce makes it bigger. Escape or stuck forever? 👀",
@@ -48,6 +51,10 @@ CAPTIONS = {
                  "Down to the last step. Which color are you on? 👀",
                  "Block or run? Pick your winner 👇",
                  "It all comes down to one move 😮‍💨 Who's your pick?"],
+    "voxel": ["Guess what it becomes before the end 👀",
+              "Thousands of cubes, one shape. Did you guess it? 🧊",
+              "Cube by cube… guess what it turns into 👇",
+              "What are all these cubes building? Comment your guess 👇"],
 }
 
 
@@ -60,7 +67,14 @@ def main():
         seed = st["seed"]; st["seed"] += 1
         name = f"v/{game}_{seed:04d}.mp4"
         out = os.path.join(ROOT, name)
-        if game == "maze":   # simulation de fluide, sans OpenGL (~7 min de rendu)
+        if game == "voxel":   # scène voxel « What will it become? » (OpenGL EGL, ~3-5 min)
+            scene = sys.argv[3] if len(sys.argv) > 3 else "xmas"
+            name = f"v/voxel_{scene}_{seed:04d}.mp4"; out = os.path.join(ROOT, name)
+            sys.path.insert(0, os.path.join(ROOT, "code", "voxel"))
+            import scenes as VX
+            VX.run(VX.SCENES[scene](), out)
+            info = {"result": scene, "duration": 30.0}
+        elif game == "maze":   # simulation de fluide, sans OpenGL (~7 min de rendu)
             import maze as Mz
             info = Mz.generate(seed, out)
         elif game == "quoridor":   # sans OpenGL (~4 min de rendu)
