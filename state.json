@@ -1,103 +1,95 @@
 {
-  "i": 2,
-  "seed": 106,
-  "last_cups_answer": null,
-  "pending": [
-    {
-      "file": "v/voxel_xmas.mp4",
-      "url": "https://raw.githubusercontent.com/gtcvitryconso-source/ball-videos/main/v/voxel_xmas.mp4",
-      "caption": "Watch it build itself… and wait for the lights 🎄✨ What did you guess?\n\n#christmas #christmastree #satisfying #voxel #3d #oddlysatisfying #fyp",
-      "game": "voxel",
-      "result": "xmas",
-      "duration": 30.0
-    },
-    {
-      "file": "v/voxel_volcano.mp4",
-      "url": "https://raw.githubusercontent.com/gtcvitryconso-source/ball-videos/main/v/voxel_volcano.mp4",
-      "caption": "Guess what it becomes before the end 👀 (wait for it… 🌋)\n\n#satisfying #oddlysatisfying #voxel #3d #guess #asmr #fyp",
-      "game": "voxel",
-      "result": "volcano",
-      "duration": 30.0
-    },
-    {
-      "file": "v/quoridor_0104.mp4",
-      "url": "https://raw.githubusercontent.com/gtcvitryconso-source/ball-videos/main/v/quoridor_0104.mp4",
-      "caption": "Who escapes first? Pick a color before the end 👇\n\n#quoridor #boardgame #strategy #simulation #satisfying #fyp",
-      "game": "quoridor",
-      "result": "gold",
-      "duration": 49.7
-    },
-    {
-      "file": "v/voxel_rocket.mp4",
-      "url": "https://raw.githubusercontent.com/gtcvitryconso-source/ball-videos/main/v/voxel_rocket.mp4",
-      "caption": "Thousands of cubes, one shape. Did you guess it before the end? 🚀\n\n#satisfying #oddlysatisfying #voxel #3d #guess #asmr #fyp",
-      "game": "voxel",
-      "result": "rocket",
-      "duration": 30.0
-    },
-    {
-      "file": "v/quoridor_0105.mp4",
-      "url": "https://raw.githubusercontent.com/gtcvitryconso-source/ball-videos/main/v/quoridor_0105.mp4",
-      "caption": "It all comes down to one move 😮‍💨 Who's your pick?\n\n#quoridor #boardgame #strategy #simulation #satisfying #fyp",
-      "game": "quoridor",
-      "result": "mint",
-      "duration": 47.2
-    },
-    {
-      "file": "v/voxel_car.mp4",
-      "url": "https://raw.githubusercontent.com/gtcvitryconso-source/ball-videos/main/v/voxel_car.mp4",
-      "caption": "Every cube finds its place… guess what it is before it drives off 🏎️\n\n#satisfying #oddlysatisfying #voxel #3d #guess #asmr #fyp",
-      "game": "voxel",
-      "result": "car",
-      "duration": 30.0
-    },
-    {
-      "file": "v/voxel_heli.mp4",
-      "url": "https://raw.githubusercontent.com/gtcvitryconso-source/ball-videos/main/v/voxel_heli.mp4",
-      "caption": "Guess before it's finished 👀 Then wait for the ending 🚁\n\n#satisfying #oddlysatisfying #voxel #3d #guess #asmr #fyp",
-      "game": "voxel",
-      "result": "heli",
-      "duration": 30.0
-    },
-    {
-      "file": "v/voxel_castle.mp4",
-      "url": "https://raw.githubusercontent.com/gtcvitryconso-source/ball-videos/main/v/voxel_castle.mp4",
-      "caption": "What will it become? Stay for the fireworks 🎆\n\n#satisfying #oddlysatisfying #voxel #3d #guess #asmr #fyp",
-      "game": "voxel",
-      "result": "castle",
-      "duration": 30.0
-    },
-    {
-      "file": "v/voxel_balloon.mp4",
-      "url": "https://raw.githubusercontent.com/gtcvitryconso-source/ball-videos/main/v/voxel_balloon.mp4",
-      "caption": "Cube by cube… guess what it turns into before the end 🎈\n\n#satisfying #oddlysatisfying #voxel #3d #guess #asmr #fyp",
-      "game": "voxel",
-      "result": "balloon",
-      "duration": 30.0
-    },
-    {
-      "file": "v/voxel_robot.mp4",
-      "url": "https://raw.githubusercontent.com/gtcvitryconso-source/ball-videos/main/v/voxel_robot.mp4",
-      "caption": "Guess what it becomes… then watch it wake up 🤖\n\n#satisfying #oddlysatisfying #voxel #3d #guess #asmr #fyp",
-      "game": "voxel",
-      "result": "robot",
-      "duration": 30.0
-    },
-    {
-      "file": "v/voxel_plane.mp4",
-      "url": "https://raw.githubusercontent.com/gtcvitryconso-source/ball-videos/main/v/voxel_plane.mp4",
-      "caption": "What are all these cubes building? Guess before takeoff ✈️\n\n#satisfying #oddlysatisfying #voxel #3d #guess #asmr #fyp",
-      "game": "voxel",
-      "result": "plane",
-      "duration": 30.0
-    },
-    {
-      "file": "v/voxel_windmill.mp4",
-      "url": "https://raw.githubusercontent.com/gtcvitryconso-source/ball-videos/main/v/voxel_windmill.mp4",
-      "caption": "Cube by cube… did you guess it before the end? 🌷\n\n#satisfying #oddlysatisfying #voxel #3d #guess #asmr #fyp",
-      "game": "voxel",
-      "result": "windmill",
-      "duration": 30.0
-    }
-  ]
+ "i": 2,
+ "seed": 106,
+ "last_cups_answer": null,
+ "pending": [
+  {
+   "file": "v/voxel_volcano.mp4",
+   "url": "https://raw.githubusercontent.com/gtcvitryconso-source/ball-videos/main/v/voxel_volcano.mp4",
+   "caption": "Guess what it becomes before the end 👀 (wait for it… 🌋)\n\n#satisfying #oddlysatisfying #voxel #3d #guess #asmr #fyp",
+   "game": "voxel",
+   "result": "volcano",
+   "duration": 30.0
+  },
+  {
+   "file": "v/quoridor_0104.mp4",
+   "url": "https://raw.githubusercontent.com/gtcvitryconso-source/ball-videos/main/v/quoridor_0104.mp4",
+   "caption": "Who escapes first? Pick a color before the end 👇\n\n#quoridor #boardgame #strategy #simulation #satisfying #fyp",
+   "game": "quoridor",
+   "result": "gold",
+   "duration": 49.7
+  },
+  {
+   "file": "v/voxel_rocket.mp4",
+   "url": "https://raw.githubusercontent.com/gtcvitryconso-source/ball-videos/main/v/voxel_rocket.mp4",
+   "caption": "Thousands of cubes, one shape. Did you guess it before the end? 🚀\n\n#satisfying #oddlysatisfying #voxel #3d #guess #asmr #fyp",
+   "game": "voxel",
+   "result": "rocket",
+   "duration": 30.0
+  },
+  {
+   "file": "v/quoridor_0105.mp4",
+   "url": "https://raw.githubusercontent.com/gtcvitryconso-source/ball-videos/main/v/quoridor_0105.mp4",
+   "caption": "It all comes down to one move 😮‍💨 Who's your pick?\n\n#quoridor #boardgame #strategy #simulation #satisfying #fyp",
+   "game": "quoridor",
+   "result": "mint",
+   "duration": 47.2
+  },
+  {
+   "file": "v/voxel_car.mp4",
+   "url": "https://raw.githubusercontent.com/gtcvitryconso-source/ball-videos/main/v/voxel_car.mp4",
+   "caption": "Every cube finds its place… guess what it is before it drives off 🏎️\n\n#satisfying #oddlysatisfying #voxel #3d #guess #asmr #fyp",
+   "game": "voxel",
+   "result": "car",
+   "duration": 30.0
+  },
+  {
+   "file": "v/voxel_heli.mp4",
+   "url": "https://raw.githubusercontent.com/gtcvitryconso-source/ball-videos/main/v/voxel_heli.mp4",
+   "caption": "Guess before it's finished 👀 Then wait for the ending 🚁\n\n#satisfying #oddlysatisfying #voxel #3d #guess #asmr #fyp",
+   "game": "voxel",
+   "result": "heli",
+   "duration": 30.0
+  },
+  {
+   "file": "v/voxel_castle.mp4",
+   "url": "https://raw.githubusercontent.com/gtcvitryconso-source/ball-videos/main/v/voxel_castle.mp4",
+   "caption": "What will it become? Stay for the fireworks 🎆\n\n#satisfying #oddlysatisfying #voxel #3d #guess #asmr #fyp",
+   "game": "voxel",
+   "result": "castle",
+   "duration": 30.0
+  },
+  {
+   "file": "v/voxel_balloon.mp4",
+   "url": "https://raw.githubusercontent.com/gtcvitryconso-source/ball-videos/main/v/voxel_balloon.mp4",
+   "caption": "Cube by cube… guess what it turns into before the end 🎈\n\n#satisfying #oddlysatisfying #voxel #3d #guess #asmr #fyp",
+   "game": "voxel",
+   "result": "balloon",
+   "duration": 30.0
+  },
+  {
+   "file": "v/voxel_robot.mp4",
+   "url": "https://raw.githubusercontent.com/gtcvitryconso-source/ball-videos/main/v/voxel_robot.mp4",
+   "caption": "Guess what it becomes… then watch it wake up 🤖\n\n#satisfying #oddlysatisfying #voxel #3d #guess #asmr #fyp",
+   "game": "voxel",
+   "result": "robot",
+   "duration": 30.0
+  },
+  {
+   "file": "v/voxel_plane.mp4",
+   "url": "https://raw.githubusercontent.com/gtcvitryconso-source/ball-videos/main/v/voxel_plane.mp4",
+   "caption": "What are all these cubes building? Guess before takeoff ✈️\n\n#satisfying #oddlysatisfying #voxel #3d #guess #asmr #fyp",
+   "game": "voxel",
+   "result": "plane",
+   "duration": 30.0
+  },
+  {
+   "file": "v/voxel_windmill.mp4",
+   "url": "https://raw.githubusercontent.com/gtcvitryconso-source/ball-videos/main/v/voxel_windmill.mp4",
+   "caption": "Cube by cube… did you guess it before the end? 🌷\n\n#satisfying #oddlysatisfying #voxel #3d #guess #asmr #fyp",
+   "game": "voxel",
+   "result": "windmill",
+   "duration": 30.0
+  }
+ ]
 }
