@@ -14,11 +14,11 @@ sys.path.insert(0, os.path.join(ROOT, "code"))
 STATE = os.path.join(ROOT, "state.json")
 RAW = "https://raw.githubusercontent.com/gtcvitryconso-source/ball-videos/main/"
 
-# rotation : alterne les trois jeux, et les deux fins de grow
-ROTATION = [("grow", "trapped"), ("maze", None), ("cups", None), ("strings", None),
-            ("grow", "escaped"), ("maze", None), ("cups", None), ("grow", "trapped"),
-            ("maze", None), ("cups", None), ("grow", "escaped"), ("strings", None),
-            ("quoridor", None), ("quoridor", None)]
+# rotation : grow et quoridor en priorité, cups et strings de temps en temps ; jamais deux fois de suite le même jeu.
+# maze retiré le 20 déc. 2026 (vidéos trop longues, peu regardées) ; toujours possible avec --game maze
+ROTATION = [("quoridor", None), ("grow", "trapped"), ("quoridor", None), ("grow", "escaped"),
+            ("cups", None), ("quoridor", None), ("grow", "trapped"), ("strings", None),
+            ("quoridor", None), ("grow", "escaped")]
 
 TAGS = {"grow": "#satisfying #physics #simulation #oddlysatisfying #bouncingball #fyp",
         "cups": "#cupgame #findtheball #satisfying #brainteaser #eyetest #fyp",
