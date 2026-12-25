@@ -1,12 +1,12 @@
 {
-  "i": 2,
-  "seed": 108,
+  "i": 3,
+  "seed": 109,
   "last_cups_answer": null,
   "pending": [
     {
       "file": "v/voxel_balloon.mp4",
       "url": "https://raw.githubusercontent.com/gtcvitryconso-source/ball-videos/main/v/voxel_balloon.mp4",
-      "caption": "Cube by cube… guess what it turns into before the end 🎈\n\n#satisfying #oddlysatisfying #voxel #3d #guess #asmr #fyp",
+      "caption": "Cube by cube\u2026 guess what it turns into before the end \ud83c\udf88\n\n#satisfying #oddlysatisfying #voxel #3d #guess #asmr #fyp",
       "game": "voxel",
       "result": "balloon",
       "duration": 30.0
@@ -14,7 +14,7 @@
     {
       "file": "v/voxel_robot.mp4",
       "url": "https://raw.githubusercontent.com/gtcvitryconso-source/ball-videos/main/v/voxel_robot.mp4",
-      "caption": "Guess what it becomes… then watch it wake up 🤖\n\n#satisfying #oddlysatisfying #voxel #3d #guess #asmr #fyp",
+      "caption": "Guess what it becomes\u2026 then watch it wake up \ud83e\udd16\n\n#satisfying #oddlysatisfying #voxel #3d #guess #asmr #fyp",
       "game": "voxel",
       "result": "robot",
       "duration": 30.0
@@ -22,7 +22,7 @@
     {
       "file": "v/voxel_plane.mp4",
       "url": "https://raw.githubusercontent.com/gtcvitryconso-source/ball-videos/main/v/voxel_plane.mp4",
-      "caption": "What are all these cubes building? Guess before takeoff ✈️\n\n#satisfying #oddlysatisfying #voxel #3d #guess #asmr #fyp",
+      "caption": "What are all these cubes building? Guess before takeoff \u2708\ufe0f\n\n#satisfying #oddlysatisfying #voxel #3d #guess #asmr #fyp",
       "game": "voxel",
       "result": "plane",
       "duration": 30.0
@@ -30,10 +30,18 @@
     {
       "file": "v/voxel_windmill.mp4",
       "url": "https://raw.githubusercontent.com/gtcvitryconso-source/ball-videos/main/v/voxel_windmill.mp4",
-      "caption": "Cube by cube… did you guess it before the end? 🌷\n\n#satisfying #oddlysatisfying #voxel #3d #guess #asmr #fyp",
+      "caption": "Cube by cube\u2026 did you guess it before the end? \ud83c\udf37\n\n#satisfying #oddlysatisfying #voxel #3d #guess #asmr #fyp",
       "game": "voxel",
       "result": "windmill",
       "duration": 30.0
+    },
+    {
+      "file": "v/quoridor_0108.mp4",
+      "url": "https://raw.githubusercontent.com/gtcvitryconso-source/ball-videos/main/v/quoridor_0108.mp4",
+      "caption": "One wall changes everything\u2026 who makes it out? \ud83d\ude2c\n\n#quoridor #boardgame #strategy #simulation #satisfying #fyp",
+      "game": "quoridor",
+      "result": "gold",
+      "duration": 41.7
     }
   ]
 }
