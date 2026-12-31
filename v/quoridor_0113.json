@@ -1,0 +1,13 @@
+{
+  "game": "quoridor",
+  "seed": 113,
+  "game_seed": 113018,
+  "result": "mint",
+  "colors": [
+    "CORAL",
+    "MINT"
+  ],
+  "moves": 61,
+  "walls": 15,
+  "duration": 41.7
+}

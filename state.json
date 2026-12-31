@@ -1,12 +1,12 @@
 {
   "i": 7,
-  "seed": 113,
+  "seed": 117,
   "last_cups_answer": 4,
   "pending": [
     {
       "file": "v/voxel_plane.mp4",
       "url": "https://raw.githubusercontent.com/gtcvitryconso-source/ball-videos/main/v/voxel_plane.mp4",
-      "caption": "What are all these cubes building? Guess before takeoff ✈️\n\n#satisfying #oddlysatisfying #voxel #3d #guess #asmr #fyp",
+      "caption": "What are all these cubes building? Guess before takeoff \u2708\ufe0f\n\n#satisfying #oddlysatisfying #voxel #3d #guess #asmr #fyp",
       "game": "voxel",
       "result": "plane",
       "duration": 30.0
@@ -14,10 +14,42 @@
     {
       "file": "v/voxel_windmill.mp4",
       "url": "https://raw.githubusercontent.com/gtcvitryconso-source/ball-videos/main/v/voxel_windmill.mp4",
-      "caption": "Cube by cube… did you guess it before the end? 🌷\n\n#satisfying #oddlysatisfying #voxel #3d #guess #asmr #fyp",
+      "caption": "Cube by cube\u2026 did you guess it before the end? \ud83c\udf37\n\n#satisfying #oddlysatisfying #voxel #3d #guess #asmr #fyp",
       "game": "voxel",
       "result": "windmill",
       "duration": 30.0
+    },
+    {
+      "file": "v/quoridor_0113.mp4",
+      "url": "https://raw.githubusercontent.com/gtcvitryconso-source/ball-videos/main/v/quoridor_0113.mp4",
+      "caption": "Who escapes first? Pick a color before the end \ud83d\udc47\n\n#quoridor #boardgame #strategy #simulation #satisfying #fyp",
+      "game": "quoridor",
+      "result": "mint",
+      "duration": 41.7
+    },
+    {
+      "file": "v/grow_0114.mp4",
+      "url": "https://raw.githubusercontent.com/gtcvitryconso-source/ball-videos/main/v/grow_0114.mp4",
+      "caption": "Every bounce makes it bigger. Escape or stuck forever? \ud83d\udc40\n\n#satisfying #physics #simulation #oddlysatisfying #bouncingball #fyp",
+      "game": "grow",
+      "result": "trapped",
+      "duration": 11.73
+    },
+    {
+      "file": "v/quoridor_0115.mp4",
+      "url": "https://raw.githubusercontent.com/gtcvitryconso-source/ball-videos/main/v/quoridor_0115.mp4",
+      "caption": "Down to the last step. Which color are you on? \ud83d\udc40\n\n#quoridor #boardgame #strategy #simulation #satisfying #fyp",
+      "game": "quoridor",
+      "result": "pink",
+      "duration": 45.2
+    },
+    {
+      "file": "v/grow_0116.mp4",
+      "url": "https://raw.githubusercontent.com/gtcvitryconso-source/ball-videos/main/v/grow_0116.mp4",
+      "caption": "Place your bet now: in or out? \ud83e\udee3\n\n#satisfying #physics #simulation #oddlysatisfying #bouncingball #fyp",
+      "game": "grow",
+      "result": "trapped",
+      "duration": 12.23
     }
   ]
 }
