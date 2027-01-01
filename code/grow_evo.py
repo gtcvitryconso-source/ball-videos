@@ -17,22 +17,18 @@ from studio3d import (W, H, FPS, PAL, TXT, SUBTXT, F, FONT_BOLD, FONT_SEMI, FONT
                       fmt_time, Audio, T, S, RZ, mb, perspective, look_at, sphere_mesh, torus_mesh)
 
 # étapes, de la plus brute à la plus riche (la dernière est toujours atteinte au dernier rebond)
+# 8 étapes bien contrastées (chacune ajoute un groupe d'effets ; la dernière tombe au dernier rebond)
 STEPS = [
-    ("PIXEL ART", "8-bit, like 1985"),
-    ("LOW POLY", "simple 3D shapes"),
-    ("SMOOTH SHADING", "soft light on curves"),
-    ("SPECULAR", "shiny highlights"),
-    ("SHADOWS", "it touches the ground"),
-    ("METAL PBR", "real gold material"),
-    ("BLOOM", "light that glows"),
-    ("REFLECTIONS", "a mirror floor"),
-    ("PARTICLES", "sparks on every hit"),
-    ("MOTION TRAIL", "the path it takes"),
-    ("GOLDEN HOUR", "sunset lighting"),
-    ("MOTION BLUR", "pure speed"),
+    ("PIXEL ART", "8-bit, like 1985", ["pixel"]),
+    ("LOW POLY", "simple 3D shapes", ["lowpoly"]),
+    ("SMOOTH SHADING", "soft light + highlights", ["smooth", "spec"]),
+    ("SHADOWS", "it touches the ground", ["shadow"]),
+    ("GOLD & GLOW", "real metal that shines", ["metal", "bloom"]),
+    ("REFLECTIONS", "a mirror floor", ["reflect"]),
+    ("PARTICLES", "sparks + light trail", ["particles", "trail"]),
+    ("GOLDEN HOUR", "sunset + motion blur", ["golden", "mblur"]),
 ]
-FEATS = ["pixel", "lowpoly", "smooth", "spec", "shadow", "metal", "bloom", "reflect", "particles", "trail",
-         "golden", "mblur"]
+
 
 FS_PLATE_A = S3.FS_PLATE.replace("uniform float table;", "uniform float table; uniform float plate_a;") \
                         .replace("o=vec4(c*shade,1.0);", "o=vec4(c*shade,plate_a);")
@@ -57,7 +53,7 @@ class EvoRenderer(S3.Renderer):
         pl = np.array([-Sz, -Sz, 0, 0, 0, 1, Sz, -Sz, 0, 0, 0, 1, Sz, Sz, 0, 0, 0, 1,
                        -Sz, -Sz, 0, 0, 0, 1, Sz, Sz, 0, 0, 0, 1, -Sz, Sz, 0, 0, 0, 1], "f4")
         self.plate_vao = self.ctx.vertex_array(self.plate, [(self.ctx.buffer(pl.tobytes()), "3f 3f", "in_pos", "in_norm")])
-        self.add_mesh("sphere_facet", facet(sphere_mesh(12, 7)))
+        self.add_mesh("sphere_facet", facet(sphere_mesh(9, 5)))
 
     def draw_objects(self, vp, eye, objs, mirror=False):
         lp = self.lit
@@ -148,7 +144,7 @@ def run(cfg, rr, sink):
         while not g.done and g.t < cfg["target"] + 6:
             g.step(1 / FPS / 8)
         if g.done and (not cfg.get("want") or g.state == cfg["want"]):
-            sc_ = abs(g.end_t - (cfg["target"] - 1.6)) + 0.6 * max(0, 10 - g.bounces) - (0.4 if g.state == "escaped" else 0)
+            sc_ = abs(g.end_t - (cfg["target"] - 1.6)) + 0.6 * max(0, 11 - g.bounces) - (0.4 if g.state == "escaped" else 0)
             if best is None or sc_ < best[0]:
                 best = (sc_, c, g.bounces)
     gc, nb = best[1], best[2]
@@ -156,7 +152,7 @@ def run(cfg, rr, sink):
     g = N.GrowingBall(gc)
     R = gc["R"]
     rr.add_mesh("ring_gap", torus_mesh(R, 0.15, gc["gap_half"]))
-    rr.add_mesh("ring_facet", facet(torus_mesh(R, 0.15, gc["gap_half"], n=30, m=6)))
+    rr.add_mesh("ring_facet", facet(torus_mesh(R, 0.15, gc["gap_half"], n=22, m=5)))
     col = PAL[cfg["ball_color"]]
     intro = text_layer([("Every Bounce =", F(FONT_BOLD, 76), TXT, 150),
                         ("A Graphics Upgrade", F(FONT_BOLD, 76), srgb(PAL["gold"]), 240)])
@@ -164,7 +160,7 @@ def run(cfg, rr, sink):
     layers = {}
     def step_layer(level):
         if level not in layers:
-            name, sub = STEPS[steps[level]]
+            name, sub = STEPS[steps[level]][:2]
             fs = 86 if len(name) <= 13 else 74
             layers[level] = text_layer([(f"STEP {level + 1}", F(FONT_BOLD, 58), TXT, 120),
                                         (f"+ {name}", F(FONT_BOLD, fs), srgb(PAL["gold"]), 192),
@@ -189,7 +185,7 @@ def run(cfg, rr, sink):
             if new > level:
                 level = new; flash = 1.0; level_t.append((g.t, level))
         shake *= 0.8; flash *= 0.78
-        on = set(FEATS[: steps[level] + 1])
+        on = set(f for st in STEPS[: steps[level] + 1] for f in st[2])
         vis = math.hypot(g.x, g.y) < R + 7
         golden = "golden" in on
         bg_a, bg_b = ((0.05, 0.02, 0.012), (0.30, 0.13, 0.05)) if golden else (cfg["bg_a"], cfg["bg_b"])
@@ -219,7 +215,7 @@ def run(cfg, rr, sink):
         eye, tgt = cfg["cam"](g.t)
         eye = (eye[0] + srng.uniform(-1, 1) * shake, eye[1] + srng.uniform(-1, 1) * shake, eye[2])
         fr = rr.render_evo(sc, eye, tgt, 30.0, bloom=0.35 if "bloom" in on else 0.0,
-                           reflect=0.32 if "reflect" in on else 0.0)
+                           reflect=0.42 if "reflect" in on else 0.0)
         if "pixel" in on and "lowpoly" not in on:     # 8-bit : basse résolution + palette réduite
             px = 12
             sm = fr[px // 2::px, px // 2::px]
