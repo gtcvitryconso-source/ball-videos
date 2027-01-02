@@ -78,7 +78,8 @@ class EvoRenderer(S3.Renderer):
         p["mvp"].write(mb(vp)); p["model"].write(mb(np.eye(4, dtype="f4")))
         p["bg_a"].value, p["bg_b"].value = sc["bg_a"], sc["bg_b"]
         p["center"].value = (0.0, 0.0); p["R"].value = sc.get("R", 4.0)
-        p["ring_tint"].value = sc.get("ring_tint", (0, 0, 0)); p["table"].value = 0.0
+        p["ring_tint"].value = sc.get("ring_tint", (0, 0, 0))
+        if p.get("table", None) is not None: p["table"].value = 0.0
         p["plate_a"].value = 1.0 - reflect
         sh = sc.get("shadows", [])[:24]
         p["n_sh"].value = len(sh)
